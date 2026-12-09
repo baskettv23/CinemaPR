@@ -53,6 +53,7 @@ import com.cinemapr.dannytv.ui.screens.GroupScreen
 import com.cinemapr.dannytv.ui.screens.HomeScreen
 import com.cinemapr.dannytv.ui.screens.IptvSeriesScreen
 import com.cinemapr.dannytv.ui.screens.LiveScreen
+import com.cinemapr.dannytv.ui.screens.MetaGridScreen
 import com.cinemapr.dannytv.ui.screens.MyListScreen
 import com.cinemapr.dannytv.ui.screens.SearchScreen
 import com.cinemapr.dannytv.ui.screens.SettingsScreen
@@ -139,6 +140,7 @@ fun App() {
             is Route.IptvSeries -> IptvSeriesScreen(nav, r.item)
             is Route.Group -> GroupScreen(nav, r.title, r.items)
             is Route.Settings -> SettingsScreen(nav, r.section)
+            is Route.MetaGrid -> MetaGridScreen(nav, r.title, r.path)
         }
 
         UiBus.busy?.let { text ->

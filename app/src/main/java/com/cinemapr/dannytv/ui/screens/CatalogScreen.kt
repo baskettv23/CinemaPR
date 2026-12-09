@@ -36,20 +36,23 @@ fun CatalogScreen(nav: Nav, kind: Kind) {
     val scope = rememberCoroutineScope()
     val isMovie = kind == Kind.MOVIE
     var mode by rememberSaveable(kind) { mutableStateOf(if (repo.visible(kind).isEmpty() && repo.tmdb.enabled) 1 else 0) }
-    val rows = remember(kind) { mutableStateListOf<Pair<String, List<Meta>>>() }
+    val rows = remember(kind) { mutableStateListOf<Triple<String, String, List<Meta>>>() }
 
     LaunchedEffect(kind, mode) {
         if (mode == 1 && rows.isEmpty() && repo.tmdb.enabled) {
             val paths = if (isMovie) listOf(
                 "Populares" to "movie/popular", "En cines" to "movie/now_playing",
-                "Próximamente" to "movie/upcoming", "Mejor valoradas" to "movie/top_rated",
-                "Tendencia hoy" to "trending/movie/day"
+                "Tendencia hoy" to "trending/movie/day", "Mejor valoradas" to "movie/top_rated",
+                "Próximamente" to "movie/upcoming"
             ) else listOf(
-                "Populares" to "tv/popular", "En emisión" to "tv/on_the_air",
-                "Mejor valoradas" to "tv/top_rated", "Tendencia hoy" to "trending/tv/day"
+                "Populares" to "tv/popular", "Tendencia hoy" to "trending/tv/day",
+                "En emisión" to "tv/on_the_air", "Mejor valoradas" to "tv/top_rated"
             )
-            for ((n, p) in paths) {
-                runCatching { repo.tmdb.list(p) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { rows += n to it }
+            val type = if (isMovie) "movie" else "tv"
+            val genres = (if (isMovie) com.cinemapr.dannytv.data.Tmdb.movie else com.cinemapr.dannytv.data.Tmdb.tv)
+                .map { (id, n) -> n to "discover/$type?with_genres=$id&sort_by=popularity.desc&vote_count.gte=50" }
+            for ((n, p) in paths + genres) {
+                runCatching { repo.tmdb.list(p, pages = 2) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { rows += Triple(n, p, it) }
             }
         }
     }
@@ -89,7 +92,7 @@ fun CatalogScreen(nav: Nav, kind: Kind) {
                     nav.go(Route.Settings("tmdb"))
                 }
             } else if (rows.isEmpty()) item { Loading() }
-            rows.forEach { (n, list) -> item { TileRow(n, list.map { it.tile(nav) }) } }
+            rows.forEach { (n, p, list) -> item { TileRow(n, list.map { it.tile(nav) }) { nav.go(Route.MetaGrid(n, p)) } } }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }

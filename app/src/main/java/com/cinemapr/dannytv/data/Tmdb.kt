@@ -36,16 +36,46 @@ class Tmdb(private val prefs: Prefs) {
         )
     }
 
-    suspend fun list(path: String): List<Meta> {
+    /** Una página de resultados. path puede llevar filtros: "discover/movie?with_genres=28". */
+    suspend fun page(path: String, page: Int): List<Meta> {
+        val base = path.substringBefore('?')
+        val extra = path.substringAfter('?', "").let { if (it.isBlank()) "" else "&$it" }
         val forced = when {
-            path.startsWith("movie") -> "movie"
-            path.startsWith("tv") -> "tv"
+            base.startsWith("movie") || base.contains("/movie") -> "movie"
+            base.startsWith("tv") || base.contains("/tv") -> "tv"
             else -> null
         }
-        val arr = call(path).optJSONArray("results") ?: return emptyList()
+        val arr = call(base, "$extra&page=$page").optJSONArray("results") ?: return emptyList()
         val out = ArrayList<Meta>()
         arr.forEachObj { o -> parse(o, forced)?.let { out += it } }
         return out
+    }
+
+    /** Varias páginas juntas (20 títulos por página). */
+    suspend fun list(path: String, pages: Int = 3): List<Meta> {
+        val out = ArrayList<Meta>()
+        for (p in 1..pages) {
+            val r = runCatching { page(path, p) }.getOrElse { if (p == 1) throw it else emptyList() }
+            if (r.isEmpty()) break
+            out += r
+        }
+        return out.distinctBy { "${it.type}${it.tmdbId}" }
+    }
+
+    companion object Genres {
+        val movie = listOf(
+            28 to "Acción", 12 to "Aventura", 35 to "Comedia", 27 to "Terror", 16 to "Animación",
+            878 to "Ciencia ficción", 53 to "Suspenso", 80 to "Crimen", 18 to "Drama", 10749 to "Romance",
+            10751 to "Familia", 14 to "Fantasía", 9648 to "Misterio", 10752 to "Bélicas", 99 to "Documentales"
+        )
+        val tv = listOf(
+            10759 to "Acción y aventura", 35 to "Comedia", 80 to "Crimen", 18 to "Drama", 16 to "Animación",
+            10765 to "Ciencia ficción y fantasía", 9648 to "Misterio", 10751 to "Familia", 10762 to "Infantiles",
+            10764 to "Reality", 10766 to "Telenovelas", 99 to "Documentales"
+        )
+
+        fun img(path: String?, size: String): String? =
+            if (path.isNullOrBlank() || path == "null") null else "https://image.tmdb.org/t/p/$size$path"
     }
 
     suspend fun search(q: String): List<Meta> {
@@ -88,8 +118,4 @@ class Tmdb(private val prefs: Prefs) {
         return out
     }
 
-    companion object {
-        fun img(path: String?, size: String): String? =
-            if (path.isNullOrBlank() || path == "null") null else "https://image.tmdb.org/t/p/$size$path"
-    }
 }

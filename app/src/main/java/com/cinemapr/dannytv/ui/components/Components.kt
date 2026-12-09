@@ -162,10 +162,23 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun TileRow(title: String, tiles: List<Tile>) {
+fun TileRow(title: String, tiles: List<Tile>, onMore: (() -> Unit)? = null) {
     if (tiles.isEmpty()) return
     Column(Modifier.fillMaxWidth()) {
-        SectionTitle(title)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(title, Modifier.weight(1f))
+            if (onMore != null) {
+                Text(
+                    "Ver todo ›", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .padding(top = 14.dp, end = 12.dp)
+                        .tvFocus(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onMore)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)

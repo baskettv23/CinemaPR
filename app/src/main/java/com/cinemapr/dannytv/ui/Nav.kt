@@ -20,6 +20,7 @@ sealed interface Route {
     data class IptvSeries(val item: Item) : Route
     data class Group(val title: String, val items: List<Item>) : Route
     data class Settings(val section: String = "") : Route
+    data class MetaGrid(val title: String, val path: String) : Route
 }
 
 class Nav {

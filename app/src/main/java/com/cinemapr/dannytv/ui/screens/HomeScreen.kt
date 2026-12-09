@@ -60,7 +60,7 @@ fun HomeScreen(nav: Nav) {
     val prefs = DannyApp.prefs
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val metaRows = remember { mutableStateListOf<Pair<String, List<Meta>>>() }
+    val metaRows = remember { mutableStateListOf<Triple<String, String?, List<Meta>>>() }
     var hero by remember { mutableStateOf<Meta?>(null) }
 
     LaunchedEffect(repo.version, prefs.tmdbKey) {
@@ -74,8 +74,8 @@ fun HomeScreen(nav: Nav) {
                 "Lo mejor valorado" to "movie/top_rated",
                 "Series mejor valoradas" to "tv/top_rated"
             ).forEach { (name, path) ->
-                runCatching { repo.tmdb.list(path) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
-                    metaRows += name to it
+                runCatching { repo.tmdb.list(path, pages = 2) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
+                    metaRows += Triple(name, path, it)
                     if (hero == null) hero = it.firstOrNull { m -> m.backdrop != null }
                 }
             }
@@ -86,7 +86,7 @@ fun HomeScreen(nav: Nav) {
                 for (c in a.catalogs) {
                     if (count >= 6) break
                     runCatching { Stremio.catalog(a, c) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
-                        metaRows += "${c.name} · ${a.name}" to it
+                        metaRows += Triple("${c.name} · ${a.name}", null, it)
                         count++
                         if (hero == null) hero = it.firstOrNull { m -> m.backdrop != null }
                     }
@@ -150,8 +150,10 @@ fun HomeScreen(nav: Nav) {
             TileRow("TV en vivo", live.take(25).map { c -> Tile(c.title, c.poster, wide = true, subtitle = c.group) { open(ctx, scope, nav, c, live) } })
         }
 
-        metaRows.forEach { (name, list) ->
-            item { TileRow(name, list.map { it.tile(nav) }) }
+        metaRows.forEach { (name, path, list) ->
+            item {
+                TileRow(name, list.map { it.tile(nav) }, onMore = path?.let { p -> { nav.go(Route.MetaGrid(name, p)) } })
+            }
         }
 
         repo.grouped(Kind.MOVIE).take(4).forEach { (g, list) ->
