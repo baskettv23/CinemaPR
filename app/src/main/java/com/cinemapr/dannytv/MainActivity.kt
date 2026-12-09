@@ -39,6 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import com.cinemapr.dannytv.core.Release
 import com.cinemapr.dannytv.core.Updater
@@ -95,12 +101,36 @@ fun App() {
     var update by remember { mutableStateOf<Release?>(null) }
 
     LaunchedEffect(Unit) {
-        if (prefs.sources.isNotEmpty() && repo.items.isEmpty()) repo.reload()
+        if (prefs.sources.isNotEmpty() && repo.items.isEmpty() && !repo.loading) repo.reloadAsync()
     }
     LaunchedEffect(Unit) {
         if (prefs.autoUpdate) {
             runCatching { Updater.latest() }.getOrNull()?.takeIf { it.isNewer }?.let { update = it }
         }
+    }
+
+    var crash by remember { mutableStateOf(DannyApp.crashFile(ctx).takeIf { it.exists() }?.readText()) }
+    val clipboard = LocalClipboardManager.current
+    crash?.let { text ->
+        AlertDialog(
+            onDismissRequest = { DannyApp.crashFile(ctx).delete(); crash = null },
+            containerColor = Surface1,
+            title = { Text("La app se cerró la última vez", color = Orange) },
+            text = {
+                Text(
+                    text.take(1500), color = TextDim, fontSize = 11.sp,
+                    modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(text)); UiBus.message = "Error copiado" }) {
+                    Text("Copiar error", color = Cyan)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { DannyApp.crashFile(ctx).delete(); crash = null }) { Text("Cerrar", color = TextDim) }
+            }
+        )
     }
 
     BackHandler(enabled = nav.stack.size > 1 || nav.tab != 0) { nav.back() }

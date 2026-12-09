@@ -39,6 +39,16 @@ object Net {
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): String =
         withContext(Dispatchers.IO) { exec(builder(url, headers).get().build()) }
 
+    /** Lee la respuesta poco a poco (sin cargarla entera en memoria). */
+    suspend fun <T> stream(url: String, headers: Map<String, String> = emptyMap(), block: (java.io.Reader) -> T): T =
+        withContext(Dispatchers.IO) {
+            client.newCall(builder(url, headers).get().build()).execute().use { r ->
+                if (!r.isSuccessful) throw HttpException(r.code, "HTTP ${r.code}")
+                val body = r.body ?: throw IOException("Respuesta vacía")
+                block(body.charStream())
+            }
+        }
+
     suspend fun postForm(url: String, form: Map<String, String>, headers: Map<String, String> = emptyMap()): String =
         withContext(Dispatchers.IO) {
             val fb = FormBody.Builder()

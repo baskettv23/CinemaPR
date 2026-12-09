@@ -7,7 +7,12 @@ import com.cinemapr.dannytv.core.Net
 import com.cinemapr.dannytv.core.Prefs
 import com.cinemapr.dannytv.debrid.RealDebrid
 import com.cinemapr.dannytv.debrid.TorBox
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -28,41 +33,96 @@ class Repo(val prefs: Prefs) {
     var version by mutableStateOf(0)
         private set
 
-    private val stalkers = HashMap<String, StalkerClient>()
+    private val stalkers = java.util.concurrent.ConcurrentHashMap<String, StalkerClient>()
     private val adultWords = listOf("xxx", "adult", "+18", "18+", "porn")
 
-    fun visible(kind: Kind): List<Item> {
-        val list = items.filter { it.kind == kind }
-        return if (prefs.pluginHideAdult) list.filter { i -> adultWords.none { i.group.lowercase().contains(it) } } else list
+    /** Ámbito de toda la app: la carga sigue aunque cambies de pantalla. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var reloadJob: Job? = null
+
+    // Listas ya separadas y agrupadas (se calculan una vez, no en cada pantalla)
+    private var index by mutableStateOf(Index())
+
+    private class Index(
+        val live: List<Item> = emptyList(),
+        val movies: List<Item> = emptyList(),
+        val series: List<Item> = emptyList(),
+        val liveGroups: List<Pair<String, List<Item>>> = emptyList(),
+        val movieGroups: List<Pair<String, List<Item>>> = emptyList(),
+        val seriesGroups: List<Pair<String, List<Item>>> = emptyList()
+    )
+
+    fun visible(kind: Kind): List<Item> = when (kind) {
+        Kind.LIVE -> index.live
+        Kind.MOVIE -> index.movies
+        Kind.SERIES -> index.series
     }
 
-    fun grouped(kind: Kind): List<Pair<String, List<Item>>> =
-        visible(kind).groupBy { it.group }.toList()
+    fun grouped(kind: Kind): List<Pair<String, List<Item>>> = when (kind) {
+        Kind.LIVE -> index.liveGroups
+        Kind.MOVIE -> index.movieGroups
+        Kind.SERIES -> index.seriesGroups
+    }
+
+    private suspend fun buildIndex(all: List<Item>): Index = withContext(Dispatchers.Default) {
+        val hide = prefs.pluginHideAdult
+        val adultGroups = HashMap<String, Boolean>()
+        fun ok(i: Item) = !hide || !adultGroups.getOrPut(i.group) { adultWords.any { w -> i.group.lowercase().contains(w) } }
+        val live = ArrayList<Item>()
+        val movies = ArrayList<Item>()
+        val series = ArrayList<Item>()
+        for (i in all) {
+            if (!ok(i)) continue
+            when (i.kind) {
+                Kind.LIVE -> live += i
+                Kind.MOVIE -> movies += i
+                Kind.SERIES -> series += i
+            }
+        }
+        Index(
+            live, movies, series,
+            live.groupBy { it.group }.toList(),
+            movies.groupBy { it.group }.toList(),
+            series.groupBy { it.group }.toList()
+        )
+    }
+
+    /** Recarga todas las listas en segundo plano (cancela una carga anterior). */
+    fun reloadAsync() {
+        reloadJob?.cancel()
+        reloadJob = scope.launch { reload() }
+    }
 
     suspend fun reload() {
         loading = true
         error = null
         val all = ArrayList<Item>()
         val errs = ArrayList<String>()
-        for (s in prefs.sources) {
-            try {
-                all += load(s)
-            } catch (e: Exception) {
-                errs += "${s.name}: ${e.message}"
+        try {
+            for (s in prefs.sources) {
+                try {
+                    all += load(s)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: OutOfMemoryError) {
+                    errs += "${s.name}: la lista es demasiado grande para la memoria de este equipo"
+                } catch (e: Throwable) {
+                    errs += "${s.name}: ${e.message ?: e.javaClass.simpleName}"
+                }
             }
+            items = all
+            index = try { buildIndex(all) } catch (e: OutOfMemoryError) { Index() }
+            error = errs.joinToString("\n").ifBlank { null }
+            version++
+        } finally {
+            loading = false
         }
-        items = all
-        error = errs.joinToString("\n").ifBlank { null }
-        loading = false
-        version++
     }
 
-    private suspend fun load(s: Source): List<Item> = withContext(Dispatchers.Default) {
-        when (s.type) {
-            SourceType.M3U -> M3UParser.parse(Net.get(s.url.trim()), s.id)
-            SourceType.XTREAM -> XtreamClient(s).loadAll()
-            SourceType.MAC -> StalkerClient(s).also { stalkers[s.id] = it }.loadAll()
-        }
+    private suspend fun load(s: Source): List<Item> = when (s.type) {
+        SourceType.M3U -> Net.stream(s.url.trim()) { r -> M3UParser.parse(r, s.id) }
+        SourceType.XTREAM -> XtreamClient(s).loadAll()
+        SourceType.MAC -> withContext(Dispatchers.Default) { StalkerClient(s).also { stalkers[s.id] = it }.loadAll() }
     }
 
     fun source(id: String): Source? = prefs.sources.firstOrNull { it.id == id }
@@ -131,5 +191,11 @@ class Repo(val prefs: Prefs) {
         history = emptyList()
     }
 
-    fun touch() { version++ }
+    /** Vuelve a aplicar filtros (control parental) y refresca pantallas. */
+    fun touch() {
+        scope.launch {
+            index = buildIndex(items)
+            version++
+        }
+    }
 }

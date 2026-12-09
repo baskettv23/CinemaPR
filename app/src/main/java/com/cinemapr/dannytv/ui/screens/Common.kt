@@ -47,7 +47,7 @@ fun MainHeader(nav: Nav, modifier: Modifier = Modifier) {
             Icon(Icons.Rounded.Search, "Buscar", tint = Color.White)
         }
         IconButton(
-            onClick = { scope.launch { DannyApp.repo.reload() } },
+            onClick = { DannyApp.repo.reloadAsync() },
             modifier = Modifier.tvFocus(CircleShape)
         ) { Icon(Icons.Rounded.Refresh, "Recargar listas", tint = Cyan) }
         IconButton(onClick = { nav.go(Route.Settings()) }, modifier = Modifier.tvFocus(CircleShape)) {

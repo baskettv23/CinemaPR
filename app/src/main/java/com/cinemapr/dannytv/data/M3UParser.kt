@@ -4,15 +4,21 @@ object M3UParser {
     private val attr = Regex("""([\w-]+)="([^"]*)"""")
     private val movieExt = listOf(".mp4", ".mkv", ".avi", ".mov", ".m4v", ".wmv")
 
-    fun parse(text: String, sourceId: String): List<Item> {
+    fun parse(text: String, sourceId: String): List<Item> = parse(java.io.StringReader(text), sourceId)
+
+    fun parse(reader: java.io.Reader, sourceId: String): List<Item> {
         val out = ArrayList<Item>()
         var info: String? = null
         var n = 0
-        for (raw in text.lineSequence()) {
+        val groups = HashMap<String, String>()
+        val br = if (reader is java.io.BufferedReader) reader else java.io.BufferedReader(reader, 64 * 1024)
+        while (true) {
+            val raw = br.readLine() ?: break
             val line = raw.trim()
             when {
                 line.isEmpty() -> Unit
                 line.startsWith("#EXTINF", ignoreCase = true) -> info = line
+                line.length > 4000 -> Unit
                 line.startsWith("#") -> Unit
                 else -> {
                     val meta = info ?: "#EXTINF:-1,${line.substringAfterLast('/')}"
@@ -22,7 +28,8 @@ object M3UParser {
                     val title = headerPart.substringAfter(",", "").trim()
                         .ifBlank { attrs["tvg-name"].orEmpty() }
                         .ifBlank { "Canal ${n + 1}" }
-                    val group = attrs["group-title"].orEmpty().ifBlank { "General" }
+                    val g0 = attrs["group-title"].orEmpty().ifBlank { "General" }
+                    val group = groups.getOrPut(g0) { g0 }
                     out += Item(
                         id = "$sourceId-${n++}",
                         title = title,

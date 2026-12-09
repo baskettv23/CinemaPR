@@ -128,7 +128,7 @@ private fun SourcesSection() {
     fun save(list: List<Source>) {
         prefs.sources = list
         sources = list
-        scope.launch { repo.reload() }
+        repo.reloadAsync()
     }
 
     SectionTitle("Agregar lista", Modifier.padding(start = 0.dp))
@@ -183,7 +183,7 @@ private fun SourcesSection() {
             NeonButton("Borrar", secondary = true) { save(sources.filterNot { it.id == s.id }) }
         }
     }
-    if (sources.isNotEmpty()) NeonButton("Recargar todo") { scope.launch { repo.reload() } }
+    if (sources.isNotEmpty()) NeonButton("Recargar todo") { repo.reloadAsync() }
 }
 
 // ---------------- TMDB ----------------
@@ -333,7 +333,7 @@ private fun PluginsSection() {
                 packs = prefs.plugins
                 url = ""
                 UiBus.message = "Plugin \"${r.pack.name}\": ${r.sources.size} listas y ${r.addons.size} addons"
-                repo.reload()
+                repo.reloadAsync()
             } catch (e: Exception) {
                 UiBus.message = "No se pudo instalar: ${e.message}"
             } finally {
@@ -355,7 +355,7 @@ private fun PluginsSection() {
                 prefs.sources = prefs.sources.filterNot { it.pluginId == p.id }
                 prefs.addons = prefs.addons.filterNot { it.pluginId == p.id }
                 packs = prefs.plugins
-                scope.launch { repo.reload() }
+                repo.reloadAsync()
             }
         }
     }
