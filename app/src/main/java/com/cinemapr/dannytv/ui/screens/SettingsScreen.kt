@@ -108,7 +108,7 @@ private fun SettingsMenu(nav: Nav) {
     ) { nav.go(Route.Settings("debrid")) }
     MenuRow("Reproductor", "Búfer, relación de aspecto, reproductor externo", Cyan) { nav.go(Route.Settings("player")) }
     MenuRow("Actualización", "Versión ${BuildConfig.VERSION_NAME}") { nav.go(Route.Settings("update")) }
-    MenuRow("Acerca de", "DannyTv by CinemaPR", Cyan) { nav.go(Route.Settings("about")) }
+    MenuRow("Acerca de", "CinemaPR · reproductor IPTV", Cyan) { nav.go(Route.Settings("about")) }
 }
 
 // ---------------- Listas ----------------
@@ -545,11 +545,11 @@ private fun AboutSection() {
     Logo(36)
     Text("Versión ${BuildConfig.VERSION_NAME}", color = Cyan)
     Text(
-        "DannyTv es un reproductor IPTV para Android y Android TV: listas M3U, Xtream Codes, portales MAC, fichas de TMDB, addons estilo Stremio, plugins, Real-Debrid y TorBox.",
+        "CinemaPR es un reproductor IPTV para Android y Android TV: listas M3U, Xtream Codes, portales MAC, fichas de TMDB, addons estilo Stremio, plugins, Real-Debrid y TorBox.",
         color = Color.White
     )
     Text(
-        "DannyTv no incluye ningún contenido. Tú agregas tus propias listas y servicios.",
+        "CinemaPR no incluye ningún contenido. Tú agregas tus propias listas y servicios.",
         color = TextDim
     )
     Text("Repo: github.com/${Const.GITHUB_REPO}", color = Orange)

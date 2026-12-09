@@ -168,7 +168,7 @@ fun App() {
             title = { Text("Nueva versión ${rel.tag}", color = Orange) },
             text = {
                 if (progress != null) Loading("Descargando… ${((progress ?: 0f) * 100).toInt()}%", progress)
-                else Text(rel.notes.ifBlank { "Hay una actualización de DannyTv disponible." }, color = Color.White)
+                else Text(rel.notes.ifBlank { "Hay una actualización de CinemaPR disponible." }, color = Color.White)
             },
             confirmButton = {
                 TextButton(enabled = progress == null, onClick = {

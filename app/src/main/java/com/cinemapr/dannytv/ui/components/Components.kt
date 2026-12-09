@@ -298,7 +298,7 @@ fun Loading(text: String = "Cargando…", progress: Float? = null) {
 @Composable
 fun Logo(fontSize: Int = 24) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("DANNY", color = Orange, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
-        Text("TV", color = Cyan, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
+        Text("CINEMA", color = Orange, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
+        Text("PR", color = Cyan, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
     }
 }

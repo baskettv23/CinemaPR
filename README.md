@@ -1,4 +1,4 @@
-# DannyTv 🍿 (CinemaPR)
+# CinemaPR 🍿
 
 Reproductor IPTV para **Android y Android TV** con estilo Netflix, en naranja y cian neón.
 
@@ -13,7 +13,7 @@ Reproductor IPTV para **Android y Android TV** con estilo Netflix, en naranja y 
 - **Actualización** automática desde las Releases de este repo.
 
 ## Compilar
-Cada push a `main` compila el APK con GitHub Actions y lo publica en **Releases** (`DannyTv-v1.0.N.apk`). La app busca ahí las actualizaciones.
+Cada push a `main` compila el APK con GitHub Actions y lo publica en **Releases** (`CinemaPR-v1.0.N.apk`). La app busca ahí las actualizaciones.
 
 > El APK se firma con `app/dannytv.jks` (incluido en el repo) para que las actualizaciones se instalen encima. Como el repo es público, cualquiera con ese archivo podría firmar un APK con la misma firma.
 
@@ -30,4 +30,4 @@ Cada push a `main` compila el APK con GitHub Actions y lo publica en **Releases*
 }
 ```
 
-DannyTv no incluye contenido: tú agregas tus propias listas y servicios.
+CinemaPR no incluye contenido: tú agregas tus propias listas y servicios.

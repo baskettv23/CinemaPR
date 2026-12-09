@@ -1,11 +1,11 @@
 <resources>
-    <style name="Theme.DannyTv" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.CinemaPR" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
-    <style name="Theme.DannyTv.Player" parent="Theme.DannyTv">
+    <style name="Theme.CinemaPR.Player" parent="Theme.CinemaPR">
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowBackground">@android:color/black</item>
     </style>

@@ -16,7 +16,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.DannyTv">
+        android:theme="@style/Theme.CinemaPR">
 
         <activity
             android:name=".MainActivity"
@@ -33,7 +33,7 @@
         <activity
             android:name=".player.PlayerActivity"
             android:exported="false"
-            android:theme="@style/Theme.DannyTv.Player"
+            android:theme="@style/Theme.CinemaPR.Player"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
 

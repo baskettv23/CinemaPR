@@ -206,7 +206,7 @@ private fun Welcome(nav: Nav) {
     Column(
         Modifier.padding(16.dp).fillMaxWidth().background(Surface1, RoundedCornerShape(18.dp)).padding(20.dp)
     ) {
-        Text("¡Bienvenido a DannyTv!", color = Orange, fontWeight = FontWeight.Black, fontSize = 22.sp)
+        Text("¡Bienvenido a CinemaPR!", color = Orange, fontWeight = FontWeight.Black, fontSize = 22.sp)
         Text(
             "Agrega tu lista M3U, Xtream o portal MAC, tu clave de TMDB y tus addons para empezar.",
             color = TextDim, modifier = Modifier.padding(vertical = 10.dp)

@@ -30,7 +30,7 @@ object Updater {
     }
 
     suspend fun download(ctx: Context, r: Release, onProgress: (Float) -> Unit): File {
-        val f = File(ctx.cacheDir, "DannyTv-update.apk")
+        val f = File(ctx.cacheDir, "CinemaPR-update.apk")
         return Net.download(r.apkUrl, f, onProgress)
     }
 
