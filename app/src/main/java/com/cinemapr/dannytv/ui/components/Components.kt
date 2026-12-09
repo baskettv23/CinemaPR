@@ -1,0 +1,304 @@
+package com.cinemapr.dannytv.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.cinemapr.dannytv.ui.theme.Cyan
+import com.cinemapr.dannytv.ui.theme.NeonGradient
+import com.cinemapr.dannytv.ui.theme.Orange
+import com.cinemapr.dannytv.ui.theme.Surface1
+import com.cinemapr.dannytv.ui.theme.Surface2
+import com.cinemapr.dannytv.ui.theme.TextDim
+
+/** Resalta el elemento con foco (control remoto de Android TV). */
+@Composable
+fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(10.dp), scaleTo: Float = 1.07f): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) scaleTo else 1f, label = "focus")
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .border(if (focused) 2.5.dp else 0.dp, if (focused) Cyan else Color.Transparent, shape)
+        .onFocusChanged { focused = it.isFocused || it.hasFocus }
+}
+
+data class Tile(
+    val title: String,
+    val image: String?,
+    val wide: Boolean = false,
+    val subtitle: String? = null,
+    val progress: Float? = null,
+    val onClick: () -> Unit
+)
+
+@Composable
+fun PosterCard(t: Tile, width: Int = 120) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(Modifier.width(width.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .tvFocus(shape)
+                .clip(shape)
+                .background(Surface2)
+                .clickable(onClick = t.onClick)
+        ) {
+            Placeholder(t.title)
+            if (t.image != null) {
+                AsyncImage(t.image, t.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            t.progress?.let { ProgressStrip(it, Modifier.align(Alignment.BottomCenter)) }
+        }
+        Text(
+            t.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+@Composable
+fun WideCard(t: Tile, width: Int = 180) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(Modifier.width(width.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .tvFocus(shape)
+                .clip(shape)
+                .background(Brush.linearGradient(listOf(Surface2, Surface1)))
+                .clickable(onClick = t.onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Placeholder(t.title)
+            if (t.image != null) {
+                AsyncImage(
+                    t.image, t.title, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(14.dp)
+                )
+            }
+            t.progress?.let { ProgressStrip(it, Modifier.align(Alignment.BottomCenter)) }
+        }
+        Text(
+            t.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        t.subtitle?.let { Text(it, color = TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+@Composable
+private fun Placeholder(title: String) {
+    Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+        Text(
+            title.take(28), color = TextDim, fontSize = 12.sp, textAlign = TextAlign.Center,
+            maxLines = 3, overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ProgressStrip(p: Float, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.6f))) {
+        Box(Modifier.fillMaxWidth(p).height(4.dp).background(Orange))
+    }
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.padding(start = 16.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 4.dp, height = 18.dp).background(NeonGradient, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    }
+}
+
+@Composable
+fun TileRow(title: String, tiles: List<Tile>) {
+    if (tiles.isEmpty()) return
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle(title)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(tiles) { t -> if (t.wide) WideCard(t) else PosterCard(t) }
+        }
+    }
+}
+
+@Composable
+fun NeonButton(text: String, modifier: Modifier = Modifier, secondary: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier
+            .tvFocus(shape, 1.05f)
+            .clip(shape)
+            .then(
+                if (secondary) Modifier.background(Surface2).border(1.dp, Cyan, shape)
+                else Modifier.background(Brush.horizontalGradient(listOf(Orange, Color(0xFFFF8A1F))))
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = if (secondary) Cyan else Color.Black, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun NeonField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    password: Boolean = false,
+    keyboard: KeyboardType = KeyboardType.Uri
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Cyan,
+            unfocusedBorderColor = Surface2,
+            focusedLabelColor = Cyan,
+            cursorColor = Orange,
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White
+        ),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .tvFocus(RoundedCornerShape(12.dp), 1.02f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Surface1)
+            .clickable { onChange(!checked) }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = TextDim, fontSize = 12.sp)
+        }
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = Orange, checkedThumbColor = Color.White)
+        )
+    }
+}
+
+@Composable
+fun MenuRow(title: String, subtitle: String? = null, accent: Color = Orange, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .tvFocus(RoundedCornerShape(12.dp), 1.02f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Surface1)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(10.dp).background(accent, RoundedCornerShape(5.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            subtitle?.let { Text(it, color = TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        Text("›", color = Cyan, fontSize = 22.sp)
+    }
+}
+
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier
+            .tvFocus(shape, 1.05f)
+            .clip(shape)
+            .background(if (selected) Orange else Surface2)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text, color = if (selected) Color.Black else Color.White, fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun Loading(text: String = "Cargando…", progress: Float? = null) {
+    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (progress != null) LinearProgressIndicator(progress = { progress }, color = Orange, trackColor = Surface2, modifier = Modifier.fillMaxWidth())
+        else CircularProgressIndicator(color = Orange)
+        Spacer(Modifier.height(12.dp))
+        Text(text, color = TextDim, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun Logo(fontSize: Int = 24) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("DANNY", color = Orange, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
+        Text("TV", color = Cyan, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
+    }
+}

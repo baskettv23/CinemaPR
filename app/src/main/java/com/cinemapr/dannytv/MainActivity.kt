@@ -1,0 +1,192 @@
+package com.cinemapr.dannytv
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.cinemapr.dannytv.core.Release
+import com.cinemapr.dannytv.core.Updater
+import com.cinemapr.dannytv.data.Kind
+import com.cinemapr.dannytv.ui.Nav
+import com.cinemapr.dannytv.ui.Route
+import com.cinemapr.dannytv.ui.UiBus
+import com.cinemapr.dannytv.ui.components.Loading
+import com.cinemapr.dannytv.ui.screens.CatalogScreen
+import com.cinemapr.dannytv.ui.screens.DetailsScreen
+import com.cinemapr.dannytv.ui.screens.GroupScreen
+import com.cinemapr.dannytv.ui.screens.HomeScreen
+import com.cinemapr.dannytv.ui.screens.IptvSeriesScreen
+import com.cinemapr.dannytv.ui.screens.LiveScreen
+import com.cinemapr.dannytv.ui.screens.MyListScreen
+import com.cinemapr.dannytv.ui.screens.SearchScreen
+import com.cinemapr.dannytv.ui.screens.SettingsScreen
+import com.cinemapr.dannytv.ui.theme.Bg
+import com.cinemapr.dannytv.ui.theme.Cyan
+import com.cinemapr.dannytv.ui.theme.DannyTheme
+import com.cinemapr.dannytv.ui.theme.Orange
+import com.cinemapr.dannytv.ui.theme.Surface1
+import com.cinemapr.dannytv.ui.theme.Surface2
+import com.cinemapr.dannytv.ui.theme.TextDim
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { DannyTheme { App() } }
+    }
+}
+
+private data class TabDef(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private val tabs = listOf(
+    TabDef("Inicio", Icons.Rounded.Home),
+    TabDef("En vivo", Icons.Rounded.LiveTv),
+    TabDef("Películas", Icons.Rounded.Movie),
+    TabDef("Series", Icons.Rounded.Tv),
+    TabDef("Mi lista", Icons.Rounded.Bookmarks)
+)
+
+@Composable
+fun App() {
+    val nav = remember { Nav() }
+    val repo = DannyApp.repo
+    val prefs = DannyApp.prefs
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var update by remember { mutableStateOf<Release?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (prefs.sources.isNotEmpty() && repo.items.isEmpty()) repo.reload()
+    }
+    LaunchedEffect(Unit) {
+        if (prefs.autoUpdate) {
+            runCatching { Updater.latest() }.getOrNull()?.takeIf { it.isNewer }?.let { update = it }
+        }
+    }
+
+    BackHandler(enabled = nav.stack.size > 1 || nav.tab != 0) { nav.back() }
+
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        when (val r = nav.current) {
+            Route.Tabs -> Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (nav.tab) {
+                        0 -> HomeScreen(nav)
+                        1 -> LiveScreen(nav)
+                        2 -> CatalogScreen(nav, Kind.MOVIE)
+                        3 -> CatalogScreen(nav, Kind.SERIES)
+                        else -> MyListScreen(nav)
+                    }
+                }
+                NavigationBar(containerColor = Surface1, modifier = Modifier.navigationBarsPadding()) {
+                    tabs.forEachIndexed { i, t ->
+                        NavigationBarItem(
+                            selected = nav.tab == i,
+                            onClick = { nav.tab = i },
+                            icon = { Icon(t.icon, t.label) },
+                            label = { Text(t.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Orange,
+                                selectedTextColor = Orange,
+                                indicatorColor = Surface2,
+                                unselectedIconColor = TextDim,
+                                unselectedTextColor = TextDim
+                            )
+                        )
+                    }
+                }
+            }
+            Route.Search -> SearchScreen(nav)
+            is Route.Details -> DetailsScreen(nav, r.meta)
+            is Route.IptvSeries -> IptvSeriesScreen(nav, r.item)
+            is Route.Group -> GroupScreen(nav, r.title, r.items)
+            is Route.Settings -> SettingsScreen(nav, r.section)
+        }
+
+        UiBus.busy?.let { text ->
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.widthIn(max = 420.dp).background(Surface1, RoundedCornerShape(18.dp))) { Loading(text) }
+            }
+        }
+
+        UiBus.message?.let { msg ->
+            LaunchedEffect(msg) { delay(4000); UiBus.message = null }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 90.dp, start = 16.dp, end = 16.dp)
+                    .background(Surface2, RoundedCornerShape(14.dp))
+                    .padding(14.dp)
+            ) { Text(msg, color = Color.White) }
+        }
+    }
+
+    update?.let { rel ->
+        var progress by remember { mutableStateOf<Float?>(null) }
+        AlertDialog(
+            onDismissRequest = { if (progress == null) update = null },
+            containerColor = Surface1,
+            title = { Text("Nueva versión ${rel.tag}", color = Orange) },
+            text = {
+                if (progress != null) Loading("Descargando… ${((progress ?: 0f) * 100).toInt()}%", progress)
+                else Text(rel.notes.ifBlank { "Hay una actualización de DannyTv disponible." }, color = Color.White)
+            },
+            confirmButton = {
+                TextButton(enabled = progress == null, onClick = {
+                    progress = 0f
+                    scope.launch {
+                        try {
+                            val f = Updater.download(ctx, rel) { progress = it }
+                            Updater.install(ctx, f)
+                            update = null
+                        } catch (e: Exception) {
+                            UiBus.message = "Error al actualizar: ${e.message}"
+                            progress = null
+                        }
+                    }
+                }) { Text("Actualizar", color = Cyan) }
+            },
+            dismissButton = { TextButton(onClick = { update = null }) { Text("Luego", color = TextDim) } }
+        )
+    }
+}
+
