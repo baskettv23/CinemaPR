@@ -260,7 +260,7 @@ private fun AddonsSection() {
     SectionTitle("Populares", Modifier.padding(start = 0.dp))
     listOf(
         "Cinemeta (catálogos)" to "https://v3-cinemeta.strem.io/manifest.json",
-        "Torrentio (enlaces)" to "https://torrentio.strem.fun/manifest.json",
+        "Torrentio Latino (enlaces en latino primero)" to "https://torrentio.strem.fun/providers=cinecalidad,mejortorrent,wolfmax4k,yts,eztv,rarbg,1337x,thepiratebay,kickasstorrents,torrentgalaxy,magnetdl,knaben,uindex|language=latino,spanish|qualityfilter=scr,cam,unknown/manifest.json",
         "OpenSubtitles (subtítulos)" to "https://opensubtitles-v3.strem.io/manifest.json"
     ).forEach { (n, u) ->
         val installed = addons.any { it.manifestUrl == u }
