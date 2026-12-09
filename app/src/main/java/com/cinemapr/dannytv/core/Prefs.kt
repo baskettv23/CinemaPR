@@ -11,6 +11,7 @@ import org.json.JSONArray
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("dannytv", Context.MODE_PRIVATE)
 
+    fun has(k: String): Boolean = sp.contains(k)
     fun str(k: String, d: String = ""): String = sp.getString(k, d) ?: d
     fun putStr(k: String, v: String) = sp.edit().putString(k, v).apply()
     fun bool(k: String, d: Boolean): Boolean = sp.getBoolean(k, d)

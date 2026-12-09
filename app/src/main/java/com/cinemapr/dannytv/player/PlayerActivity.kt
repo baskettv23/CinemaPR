@@ -215,6 +215,11 @@ class PlayerActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_DPAD_DOWN -> if (hidden) { zap(1); return true }
             }
         }
+        // Control remoto de Google TV: si el foco no está en el video, se lo pasamos igual
+        val pv = playerView
+        if (pv != null && !pv.hasFocus() && event.keyCode != KeyEvent.KEYCODE_BACK && !controlsVisible) {
+            if (pv.dispatchKeyEvent(event)) return true
+        }
         return super.dispatchKeyEvent(event)
     }
 
@@ -235,7 +240,8 @@ class PlayerActivity : ComponentActivity() {
                             controlsVisible = v == View.VISIBLE
                         })
                         playerView = this
-                        requestFocus()
+                        isFocusable = true
+                        post { requestFocus() }
                     }
                 },
                 update = { it.resizeMode = resizeMode },

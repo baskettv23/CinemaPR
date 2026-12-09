@@ -186,6 +186,12 @@ class Repo(val prefs: Prefs) {
 
     fun positionOf(key: String): Long = history.firstOrNull { it.item.key == key }?.position ?: 0L
 
+    /** Relee favoritos e historial (después de importar ajustes). */
+    fun refreshLibrary() {
+        favorites = prefs.favorites
+        history = prefs.history
+    }
+
     fun clearHistory() {
         prefs.history = emptyList()
         history = emptyList()

@@ -26,6 +26,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -99,6 +105,7 @@ fun App() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var update by remember { mutableStateOf<Release?>(null) }
+    val isTv = remember { isTelevision(ctx) }
 
     LaunchedEffect(Unit) {
         if (prefs.sources.isNotEmpty() && repo.items.isEmpty() && !repo.loading) repo.reloadAsync()
@@ -137,8 +144,8 @@ fun App() {
 
     Box(Modifier.fillMaxSize().background(Bg)) {
         when (val r = nav.current) {
-            Route.Tabs -> Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+            Route.Tabs -> {
+                val content: @Composable () -> Unit = {
                     when (nav.tab) {
                         0 -> HomeScreen(nav)
                         1 -> LiveScreen(nav)
@@ -147,21 +154,47 @@ fun App() {
                         else -> MyListScreen(nav)
                     }
                 }
-                NavigationBar(containerColor = Surface1, modifier = Modifier.navigationBarsPadding()) {
-                    tabs.forEachIndexed { i, t ->
-                        NavigationBarItem(
-                            selected = nav.tab == i,
-                            onClick = { nav.tab = i },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Orange,
-                                selectedTextColor = Orange,
-                                indicatorColor = Surface2,
-                                unselectedIconColor = TextDim,
-                                unselectedTextColor = TextDim
+                if (isTv) {
+                    // Google TV / Android TV: menú lateral, más cómodo con el control remoto
+                    Row(Modifier.fillMaxSize()) {
+                        NavigationRail(containerColor = Surface1) {
+                            Spacer(Modifier.height(16.dp))
+                            tabs.forEachIndexed { i, t ->
+                                NavigationRailItem(
+                                    selected = nav.tab == i,
+                                    onClick = { nav.tab = i },
+                                    icon = { Icon(t.icon, t.label) },
+                                    label = { Text(t.label) },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = Orange,
+                                        selectedTextColor = Orange,
+                                        indicatorColor = Surface2,
+                                        unselectedIconColor = TextDim,
+                                        unselectedTextColor = TextDim
+                                    )
+                                )
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxSize()) { content() }
+                    }
+                } else Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                    NavigationBar(containerColor = Surface1, modifier = Modifier.navigationBarsPadding()) {
+                        tabs.forEachIndexed { i, t ->
+                            NavigationBarItem(
+                                selected = nav.tab == i,
+                                onClick = { nav.tab = i },
+                                icon = { Icon(t.icon, t.label) },
+                                label = { Text(t.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Orange,
+                                    selectedTextColor = Orange,
+                                    indicatorColor = Surface2,
+                                    unselectedIconColor = TextDim,
+                                    unselectedTextColor = TextDim
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -222,3 +255,9 @@ fun App() {
     }
 }
 
+
+fun isTelevision(ctx: android.content.Context): Boolean {
+    val ui = ctx.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager
+    return ui?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+        ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+}

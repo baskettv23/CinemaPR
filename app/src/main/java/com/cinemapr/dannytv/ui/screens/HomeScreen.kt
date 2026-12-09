@@ -174,7 +174,8 @@ fun Hero(
     title: String, image: String?, info: String, overview: String,
     onPlay: () -> Unit, onList: () -> Unit, inList: Boolean
 ) {
-    Box(Modifier.fillMaxWidth().height(470.dp)) {
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    Box(Modifier.fillMaxWidth().height(minOf(470, (screenH * 0.72f).toInt()).dp)) {
         if (image != null) AsyncImage(image, title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().background(
