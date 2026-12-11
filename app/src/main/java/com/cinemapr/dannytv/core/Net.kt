@@ -51,6 +51,16 @@ object Net {
             }
         }
 
+    /** Igual que stream() pero en bytes (para guías .xml.gz). */
+    suspend fun <T> streamBytes(url: String, block: (java.io.InputStream) -> T): T =
+        withContext(Dispatchers.IO) {
+            client.newCall(builder(url, emptyMap()).get().build()).execute().use { r ->
+                if (!r.isSuccessful) throw HttpException(r.code, "HTTP ${r.code}")
+                val body = r.body ?: throw IOException("Respuesta vacía")
+                block(body.byteStream())
+            }
+        }
+
     suspend fun postForm(url: String, form: Map<String, String>, headers: Map<String, String> = emptyMap()): String =
         withContext(Dispatchers.IO) {
             val fb = FormBody.Builder()

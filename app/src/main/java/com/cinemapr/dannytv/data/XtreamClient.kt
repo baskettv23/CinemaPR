@@ -24,10 +24,13 @@ class XtreamClient(private val s: Source) {
         return map
     }
 
+    /** Guía XMLTV del servidor Xtream. */
+    val epgUrl: String get() = "$base/xmltv.php?username=$u&password=$p"
+
     private fun apiUrl(action: String) = "$base/player_api.php?username=$u&password=$p&action=$action"
 
     private val keys = setOf(
-        "stream_id", "series_id", "name", "stream_icon", "cover", "category_id", "container_extension"
+        "stream_id", "series_id", "name", "stream_icon", "cover", "category_id", "container_extension", "epg_channel_id"
     )
 
     suspend fun loadAll(): List<Item> {
@@ -39,7 +42,8 @@ class XtreamClient(private val s: Source) {
                 out += Item(
                     id = "${s.id}-l$id", title = o["name"].orEmpty(), poster = o["stream_icon"]?.ifBlank { null },
                     group = liveCats[o["category_id"]] ?: "En vivo",
-                    url = "$base/live/${s.user}/${s.pass}/$id.ts", kind = Kind.LIVE, sourceId = s.id
+                    url = "$base/live/${s.user}/${s.pass}/$id.ts", kind = Kind.LIVE, sourceId = s.id,
+                    epgId = o["epg_channel_id"].orEmpty()
                 )
             }
         }

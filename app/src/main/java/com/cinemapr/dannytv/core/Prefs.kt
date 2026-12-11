@@ -47,17 +47,42 @@ class Prefs(ctx: Context) {
         get() = list("plugins") { PluginPack.fromJson(it) }
         set(v) = saveList("plugins", v) { it.toJson() }
 
+    // ---------- Perfiles ----------
+    var profileId: String
+        get() = str("profile", "main")
+        set(v) = putStr("profile", v)
+    var profiles: List<com.cinemapr.dannytv.data.Profile>
+        get() = list("profiles") { com.cinemapr.dannytv.data.Profile.fromJson(it) }
+            .ifEmpty { listOf(com.cinemapr.dannytv.data.Profile.main()) }
+        set(v) = saveList("profiles", v) { it.toJson() }
+    val profile: com.cinemapr.dannytv.data.Profile
+        get() = profiles.firstOrNull { it.id == profileId } ?: profiles.first()
+    var askProfile: Boolean
+        get() = bool("ask_profile", true)
+        set(v) = putBool("ask_profile", v)
+
+    /** Las listas personales (Mi lista, historial, lo que sigo) van aparte en cada perfil. */
+    private fun pk(k: String, id: String = profileId) = if (id == "main") k else "$id:$k"
+
+    fun allFollows(): List<Item> = profiles.flatMap { p -> list(pk("follows", p.id)) { Item.fromJson(it) } }
+        .distinctBy { it.key }
+
+    fun clearProfileData(id: String) {
+        if (id == "main") return
+        sp.edit().remove(pk("favorites", id)).remove(pk("history", id)).remove(pk("follows", id)).apply()
+    }
+
     var favorites: List<Item>
-        get() = list("favorites") { Item.fromJson(it) }
-        set(v) = saveList("favorites", v) { it.toJson() }
+        get() = list(pk("favorites")) { Item.fromJson(it) }
+        set(v) = saveList(pk("favorites"), v) { it.toJson() }
 
     var follows: List<Item>
-        get() = list("follows") { Item.fromJson(it) }
-        set(v) = saveList("follows", v) { it.toJson() }
+        get() = list(pk("follows")) { Item.fromJson(it) }
+        set(v) = saveList(pk("follows"), v) { it.toJson() }
 
     var history: List<HistoryEntry>
-        get() = list("history") { HistoryEntry.fromJson(it) }
-        set(v) = saveList("history", v.take(60)) { it.toJson() }
+        get() = list(pk("history")) { HistoryEntry.fromJson(it) }
+        set(v) = saveList(pk("history"), v.take(60)) { it.toJson() }
 
     // TMDB
     var tmdbKey: String
@@ -118,6 +143,15 @@ class Prefs(ctx: Context) {
     var autoSkip: Boolean
         get() = bool("auto_skip", true)
         set(v) = putBool("auto_skip", v)
+    var epgEnabled: Boolean
+        get() = bool("epg_on", true)
+        set(v) = putBool("epg_on", v)
+    var epgUrl: String
+        get() = str("epg_url")
+        set(v) = putStr("epg_url", v.trim())
+    var notifyReleases: Boolean
+        get() = bool("notify_rel", true)
+        set(v) = putBool("notify_rel", v)
     var autoUpdate: Boolean
         get() = bool("auto_update", true)
         set(v) = putBool("auto_update", v)

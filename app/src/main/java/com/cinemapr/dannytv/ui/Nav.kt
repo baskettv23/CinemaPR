@@ -17,6 +17,8 @@ sealed interface Route {
     data object Tabs : Route
     data object Search : Route
     data object Releases : Route
+    data object Profiles : Route
+    data class Guide(val title: String, val items: List<Item>) : Route
     data class Details(val meta: Meta) : Route
     data class IptvSeries(val item: Item) : Route
     data class Group(val title: String, val items: List<Item>) : Route

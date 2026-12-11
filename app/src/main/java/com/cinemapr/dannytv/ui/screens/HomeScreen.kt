@@ -66,21 +66,26 @@ fun HomeScreen(nav: Nav) {
     LaunchedEffect(repo.version, prefs.tmdbKey) {
         metaRows.clear()
         if (repo.tmdb.enabled) {
-            listOf(
+            (if (prefs.profile.kids) listOf(
+                "Caricaturas" to "discover/movie?with_genres=16&sort_by=popularity.desc&certification_country=US&certification.lte=PG",
+                "Para toda la familia" to "discover/movie?with_genres=10751&sort_by=popularity.desc&certification_country=US&certification.lte=PG",
+                "Series infantiles" to "discover/tv?with_genres=10762&sort_by=popularity.desc",
+                "Series animadas" to "discover/tv?with_genres=16&sort_by=popularity.desc"
+            ) else listOf(
                 "Tendencias de la semana" to "trending/all/week",
                 "Películas populares" to "movie/popular",
                 "Series populares" to "tv/popular",
                 "Estrenos en cines" to "movie/now_playing",
                 "Lo mejor valorado" to "movie/top_rated",
                 "Series mejor valoradas" to "tv/top_rated"
-            ).forEach { (name, path) ->
+            )).forEach { (name, path) ->
                 runCatching { repo.tmdb.list(path, pages = 2) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                     metaRows += Triple(name, path, it)
                     if (hero == null) hero = it.firstOrNull { m -> m.backdrop != null }
                 }
             }
         }
-        if (prefs.pluginAddonCatalogs) {
+        if (prefs.pluginAddonCatalogs && !prefs.profile.kids) {
             var count = 0
             for (a in prefs.addons.filter { it.enabled }) {
                 for (c in a.catalogs) {

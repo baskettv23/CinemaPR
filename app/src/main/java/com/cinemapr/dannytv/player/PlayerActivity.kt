@@ -141,7 +141,8 @@ class PlayerActivity : ComponentActivity() {
             .build()
         val renderers = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            // FFmpeg de respaldo: si el equipo no decodifica AC3/E-AC3/DTS/TrueHD, lo hace FFmpeg (sonido en todo aparato)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
         val p = ExoPlayer.Builder(this, renderers)
             .setLoadControl(loadControl)
@@ -370,7 +371,16 @@ class PlayerActivity : ComponentActivity() {
 
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 while (true) {
-                    endsText = if (isLive) null else {
+                    endsText = if (isLive) {
+                        PlayerQueue.current?.let { ch ->
+                            val (cur, nxt) = DannyApp.repo.epg?.nowNext(ch) ?: (null to null)
+                            val f = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US)
+                            listOfNotNull(
+                                cur?.let { "Ahora: ${it.title} (hasta ${f.format(java.util.Date(it.end))})" },
+                                nxt?.let { "Después: ${it.title}" }
+                            ).joinToString("  ·  ").ifBlank { null }
+                        }
+                    } else {
                         val d = p.duration
                         if (d == C.TIME_UNSET || d <= 0) null else Dates.remaining(p.currentPosition, d)
                     }

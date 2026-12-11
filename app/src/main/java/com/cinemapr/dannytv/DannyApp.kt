@@ -15,6 +15,7 @@ class DannyApp : Application() {
         prefs = Prefs(this)
         repo = Repo(prefs)
         Thread { com.cinemapr.dannytv.data.DeviceCaps.detect() }.start()
+        runCatching { com.cinemapr.dannytv.core.ReleaseWorker.schedule(this) }
     }
 
     /** Si la app se cierra, guarda el error para mostrarlo la próxima vez. */

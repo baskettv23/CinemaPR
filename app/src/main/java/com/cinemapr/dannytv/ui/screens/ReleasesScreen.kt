@@ -125,6 +125,14 @@ fun ReleasesScreen(nav: Nav) {
                 Chip("🗓 Esta semana", tab == 3) { tab = 3 }
             }
         }
+        if (tab == 0) item {
+            var on by remember { mutableStateOf(DannyApp.prefs.notifyReleases) }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                com.cinemapr.dannytv.ui.components.ToggleRow(
+                    "🔔 Avisarme el día que sale", "Notificación en este equipo cuando sale lo que sigues", on
+                ) { on = it; DannyApp.prefs.notifyReleases = it }
+            }
+        }
         if (!repo.tmdb.enabled && (tab == 1 || tab == 2)) {
             item {
                 EmptyState("Para ver estrenos de cine y series nuevas necesitas tu clave de TMDB.", "Configurar TMDB") { nav.go(Route.Settings("tmdb")) }

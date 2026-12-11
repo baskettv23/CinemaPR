@@ -33,6 +33,9 @@ class Repo(val prefs: Prefs) {
         private set
     var follows by mutableStateOf(prefs.follows)
         private set
+    /** Perfil actual (estado para que la cabecera cambie al momento). */
+    var profile by mutableStateOf(prefs.profile)
+        private set
     var version by mutableStateOf(0)
         private set
 
@@ -42,6 +45,13 @@ class Repo(val prefs: Prefs) {
     /** Ámbito de toda la app: la carga sigue aunque cambies de pantalla. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var reloadJob: Job? = null
+
+    /** Guía de programación (null mientras no hay). */
+    var epg by mutableStateOf<EpgData?>(null)
+        private set
+    var epgLoading by mutableStateOf(false)
+        private set
+    private val epgUrls = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     // Listas ya separadas y agrupadas (se calculan una vez, no en cada pantalla)
     private var index by mutableStateOf(Index())
@@ -68,7 +78,7 @@ class Repo(val prefs: Prefs) {
     }
 
     private suspend fun buildIndex(all: List<Item>): Index = withContext(Dispatchers.Default) {
-        val hide = prefs.pluginHideAdult
+        val hide = prefs.pluginHideAdult || prefs.profile.kids
         val adultGroups = HashMap<String, Boolean>()
         fun ok(i: Item) = !hide || !adultGroups.getOrPut(i.group) { adultWords.any { w -> i.group.lowercase().contains(w) } }
         val live = ArrayList<Item>()
@@ -93,7 +103,29 @@ class Repo(val prefs: Prefs) {
     /** Recarga todas las listas en segundo plano (cancela una carga anterior). */
     fun reloadAsync() {
         reloadJob?.cancel()
-        reloadJob = scope.launch { reload() }
+        reloadJob = scope.launch {
+            reload()
+            loadEpg()
+        }
+    }
+
+    /** Descarga la guía de cada lista (url-tvg de la M3U, xmltv.php de Xtream) y la extra de Ajustes. */
+    suspend fun loadEpg() {
+        if (!prefs.epgEnabled) { epg = null; return }
+        val urls = (epgUrls.values + prefs.epgUrl.split(',', ' ', '\n').map { it.trim() })
+            .filter { it.startsWith("http") }.distinct()
+        if (urls.isEmpty()) return
+        epgLoading = true
+        try {
+            val live = index.live
+            epg = withContext(Dispatchers.IO) { EpgLoader.load(urls, live) }.takeIf { it.channels > 0 } ?: epg
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // sin guía: no pasa nada
+        } finally {
+            epgLoading = false
+        }
     }
 
     suspend fun reload() {
@@ -123,8 +155,10 @@ class Repo(val prefs: Prefs) {
     }
 
     private suspend fun load(s: Source): List<Item> = when (s.type) {
-        SourceType.M3U -> Net.stream(s.url.trim()) { r -> M3UParser.parse(r, s.id) }
-        SourceType.XTREAM -> XtreamClient(s).loadAll()
+        SourceType.M3U -> Net.stream(s.url.trim()) { r ->
+            M3UParser.parse(r, s.id).also { M3UParser.lastEpgUrl?.let { u -> epgUrls[s.id] = u } }
+        }
+        SourceType.XTREAM -> XtreamClient(s).also { epgUrls[s.id] = it.epgUrl }.loadAll()
         SourceType.MAC -> withContext(Dispatchers.Default) { StalkerClient(s).also { stalkers[s.id] = it }.loadAll() }
     }
 
@@ -227,6 +261,7 @@ class Repo(val prefs: Prefs) {
 
     /** Relee favoritos e historial (después de importar ajustes). */
     fun refreshLibrary() {
+        profile = prefs.profile
         follows = prefs.follows
         favorites = prefs.favorites
         history = prefs.history

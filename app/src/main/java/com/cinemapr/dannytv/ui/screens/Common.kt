@@ -1,6 +1,7 @@
 package com.cinemapr.dannytv.ui.screens
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,6 +57,16 @@ fun MainHeader(nav: Nav, modifier: Modifier = Modifier) {
         ) { Icon(Icons.Rounded.Refresh, "Recargar listas", tint = Cyan) }
         IconButton(onClick = { nav.go(Route.Settings()) }, modifier = Modifier.tvFocus(CircleShape)) {
             Icon(Icons.Rounded.Settings, "Ajustes", tint = Orange)
+        }
+        // Perfil actual (toca para cambiar)
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .padding(start = 4.dp, end = 6.dp)
+                .tvFocus(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .clickable { nav.go(Route.Profiles) }
+        ) {
+            val p = DannyApp.repo.profile
+            Avatar(p, 36.dp)
         }
     }
 }

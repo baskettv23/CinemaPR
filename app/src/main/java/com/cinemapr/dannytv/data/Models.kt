@@ -50,14 +50,15 @@ data class Item(
     val kind: Kind,
     val sourceId: String = "",
     val backdrop: String? = null,
-    val overview: String = ""
+    val overview: String = "",
+    val epgId: String = ""
 ) {
     val key: String get() = "$sourceId|$url"
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("title", title).put("poster", poster ?: "").put("group", group)
         .put("url", url).put("kind", kind.name).put("source", sourceId)
-        .put("backdrop", backdrop ?: "").put("overview", overview)
+        .put("backdrop", backdrop ?: "").put("overview", overview).put("epg", epgId)
 
     companion object {
         fun fromJson(o: JSONObject) = Item(
@@ -69,7 +70,8 @@ data class Item(
             kind = Kind.valueOf(o.optString("kind", "LIVE")),
             sourceId = o.optString("source"),
             backdrop = o.optString("backdrop").ifBlank { null },
-            overview = o.optString("overview")
+            overview = o.optString("overview"),
+            epgId = o.optString("epg")
         )
     }
 }
@@ -183,4 +185,25 @@ fun JSONArray?.strings(): List<String> {
         }
     }
     return out
+}
+
+/** Perfil de la casa (estilo Netflix): avatar, color, infantil y PIN. */
+data class Profile(
+    val id: String,
+    val name: String,
+    val avatar: String,
+    val color: Int,
+    val kids: Boolean = false,
+    val pin: String = ""
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id).put("name", name).put("avatar", avatar).put("color", color).put("kids", kids).put("pin", pin)
+
+    companion object {
+        fun main() = Profile("main", "Danny", "🐍", 0)
+        fun fromJson(o: JSONObject) = Profile(
+            o.optString("id"), o.optString("name"), o.optString("avatar", "🙂"),
+            o.optInt("color"), o.optBoolean("kids"), o.optString("pin")
+        )
+    }
 }

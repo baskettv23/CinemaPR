@@ -100,6 +100,7 @@ fun SettingsScreen(nav: Nav, section: String) {
 private fun SettingsMenu(nav: Nav) {
     val p = DannyApp.prefs
     val repo = DannyApp.repo
+    MenuRow("Perfiles", "${p.profiles.size} perfiles · ahora: ${p.profile.avatar} ${p.profile.name}", Orange) { nav.go(Route.Profiles) }
     MenuRow("Pasar a Google TV", "Instala CinemaPR en tu TV y pásale tus listas y cuentas", Cyan) { nav.go(Route.Settings("transfer")) }
     MenuRow("Listas IPTV", "M3U, Xtream Codes y portales MAC · ${p.sources.size} agregadas") { nav.go(Route.Settings("sources")) }
     MenuRow(
@@ -196,6 +197,26 @@ private fun SourcesSection() {
         }
     }
     if (sources.isNotEmpty()) NeonButton("Recargar todo") { repo.reloadAsync() }
+
+    var epgOn by remember { mutableStateOf(prefs.epgEnabled) }
+    var epgUrl by remember { mutableStateOf(prefs.epgUrl) }
+    SectionTitle("Guía de programación (EPG)", Modifier.padding(start = 0.dp))
+    ToggleRow("Cargar guía", "Qué dan ahora y después en cada canal. Se toma de tu lista (url-tvg o Xtream).", epgOn) {
+        epgOn = it; prefs.epgEnabled = it
+    }
+    NeonField(epgUrl, { epgUrl = it }, "Guía extra (XMLTV .xml o .xml.gz, opcional)")
+    Text(
+        when {
+            repo.epgLoading -> "Cargando guía…"
+            repo.epg != null -> "✓ Guía cargada: ${repo.epg?.channels} canales"
+            else -> "Sin guía todavía"
+        },
+        color = if (repo.epg != null) Cyan else TextDim, fontSize = 12.sp
+    )
+    NeonButton("Guardar y actualizar guía", secondary = true) {
+        prefs.epgUrl = epgUrl
+        repo.scope.launch { repo.loadEpg() }
+    }
 }
 
 // ---------------- TMDB ----------------

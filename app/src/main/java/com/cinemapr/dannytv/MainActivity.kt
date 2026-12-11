@@ -194,6 +194,27 @@ fun App() {
         )
     }
 
+    // Permiso de notificaciones (Android 13+) cuando sigues algo por primera vez
+    val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(repo.follows.size) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && repo.follows.isNotEmpty() && prefs.notifyReleases &&
+            !com.cinemapr.dannytv.core.ReleaseWorker.canNotify(ctx) && !prefs.bool("notif_asked", false)
+        ) {
+            prefs.putBool("notif_asked", true)
+            notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    var pickProfile by remember { mutableStateOf(prefs.askProfile && prefs.profiles.size > 1) }
+    if (pickProfile) {
+        Box(Modifier.fillMaxSize().background(Bg)) {
+            com.cinemapr.dannytv.ui.screens.ProfilesScreen(onDone = { pickProfile = false })
+        }
+        return
+    }
+
     BackHandler(enabled = nav.stack.size > 1 || nav.tab != 0) { nav.back() }
 
     // En TV: el elemento con foco se queda en un punto fijo (30 %) y la lista se mueve suave, sin temblar
@@ -257,6 +278,8 @@ fun App() {
             }
             Route.Search -> SearchScreen(nav)
             Route.Releases -> ReleasesScreen(nav)
+            Route.Profiles -> com.cinemapr.dannytv.ui.screens.ProfilesScreen(onDone = { nav.back() })
+            is Route.Guide -> com.cinemapr.dannytv.ui.screens.GuideScreen(nav, r.title, r.items)
             is Route.Details -> DetailsScreen(nav, r.meta)
             is Route.IptvSeries -> IptvSeriesScreen(nav, r.item)
             is Route.Group -> GroupScreen(nav, r.title, r.items)

@@ -72,13 +72,28 @@ fun LiveScreen(nav: Nav) {
             items(groups) { g -> Chip(g, g == group) { group = g } }
         }
         NeonField(filter, { filter = it }, "Filtrar canales", Modifier.padding(horizontal = 16.dp))
-        Text("${shown.size} canales", color = TextDim, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
-        ItemGrid(shown, wide = true) { open(ctx, scope, nav, it, shown) }
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text("${shown.size} canales", color = TextDim, modifier = Modifier.weight(1f))
+            when {
+                repo.epg != null -> NeonButton("📋 Guía de programación", secondary = true) { nav.go(Route.Guide(group, shown)) }
+                repo.epgLoading -> Text("Cargando guía…", color = TextDim)
+            }
+        }
+        val epg = repo.epg
+        var tick by remember { mutableStateOf(0) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); tick++ } }
+        ItemGrid(
+            shown, wide = true,
+            subtitleOf = if (epg == null) null else { i -> tick.let { epg.nowNext(i).first?.let { p -> "▶ ${p.title}" } } }
+        ) { open(ctx, scope, nav, it, shown) }
     }
 }
 
 @Composable
-fun ItemGrid(items: List<Item>, wide: Boolean, onClick: (Item) -> Unit) {
+fun ItemGrid(items: List<Item>, wide: Boolean, subtitleOf: ((Item) -> String?)? = null, onClick: (Item) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(if (wide) 160.dp else 112.dp),
         contentPadding = PaddingValues(16.dp),
@@ -87,7 +102,8 @@ fun ItemGrid(items: List<Item>, wide: Boolean, onClick: (Item) -> Unit) {
         modifier = Modifier.fillMaxSize()
     ) {
         items(items) { i ->
-            val t = Tile(i.title, i.poster, wide = wide, subtitle = if (wide) i.group else null) { onClick(i) }
+            val sub = subtitleOf?.invoke(i) ?: if (wide) i.group else null
+            val t = Tile(i.title, i.poster, wide = wide, subtitle = sub) { onClick(i) }
             if (wide) WideCard(t, width = 400) else PosterCard(t, width = 300)
         }
     }
