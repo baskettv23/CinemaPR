@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 
 data class TmdbSeason(val number: Int, val name: String, val episodes: Int)
-data class ReleaseInfo(val meta: Meta, val date: String?, val detail: String)
+data class ReleaseInfo(val meta: Meta, val date: String?, val detail: String, val season: Int? = null)
 data class TmdbEpisode(val season: Int, val number: Int, val name: String, val overview: String, val still: String?, val runtime: Int = 0)
 
 class Tmdb(private val prefs: Prefs) {
@@ -51,7 +51,8 @@ class Tmdb(private val prefs: Prefs) {
                 ReleaseInfo(
                     full, next.optString("air_date").ifBlank { null },
                     "Próximo: T${next.optInt("season_number")} E${next.optInt("episode_number")}" +
-                        if (name.isNotBlank() && !name.startsWith("Episod")) " · $name" else ""
+                        if (name.isNotBlank() && !name.startsWith("Episod")) " · $name" else "",
+                    next.optInt("season_number")
                 )
             } else {
                 val last = o.optJSONObject("last_episode_to_air")

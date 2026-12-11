@@ -77,20 +77,7 @@ fun ReleasesScreen(nav: Nav) {
             repo.follows.map { f ->
                 async {
                     runCatching {
-                        val base = f.toMeta()
-                        var info = if (repo.tmdb.enabled) repo.tmdb.release(base) else ReleaseInfo(base, null, "Sin fecha anunciada")
-                        if (info.meta.type == "tv") {
-                            val imdb = info.meta.imdbId ?: base.imdbId
-                                ?: if (repo.tmdb.enabled) runCatching { repo.tmdb.imdbId(info.meta) }.getOrNull() else null
-                            val maze = imdb?.let { runCatching { com.cinemapr.dannytv.data.TvMaze.next(it) }.getOrNull() }
-                            if (maze != null && (info.date == null || info.date == maze.airdate)) {
-                                info = ReleaseInfo(
-                                    info.meta.copy(poster = info.meta.poster ?: maze.image, imdbId = imdb),
-                                    maze.airdate, "Próximo: " + maze.detail
-                                )
-                            }
-                        }
-                        info
+                        repo.releaseFor(f.toMeta())
                     }.getOrNull()
                 }
             }.awaitAll()

@@ -1,6 +1,7 @@
 package com.cinemapr.dannytv.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,6 +101,7 @@ fun DetailsScreen(nav: Nav, start: Meta) {
     var showAll by remember(start) { mutableStateOf(false) }
     var runtime by remember(start) { mutableStateOf<Int?>(null) }
     var ratings by remember(start) { mutableStateOf<String?>(null) }
+    var nextInfo by remember(start) { mutableStateOf<com.cinemapr.dannytv.data.ReleaseInfo?>(null) }
     val ranked = remember(streams) { StreamClassifier.rank(streams.orEmpty(), prefs.linkLanguage) }
 
     fun fetchStreams(s: Int?, e: Int?) {
@@ -184,6 +186,12 @@ fun DetailsScreen(nav: Nav, start: Meta) {
         if (id != null && repo.omdb.enabled) ratings = runCatching { repo.omdb.ratings(id) }.getOrNull()
     }
 
+    LaunchedEffect(start, meta.tmdbId, imdb) {
+        if (!isMovie && (meta.tmdbId != null || imdb != null)) {
+            nextInfo = runCatching { repo.releaseFor(meta.copy(imdbId = meta.imdbId ?: imdb)) }.getOrNull()
+        }
+    }
+
     val asItem = meta.toItem()
     val matches = remember(meta.title, repo.version) {
         if (prefs.pluginIptvMatch) repo.matches(meta.title, if (isMovie) Kind.MOVIE else Kind.SERIES) else emptyList()
@@ -237,6 +245,9 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                     }
                 }
             }
+        }
+        if (!isMovie) nextInfo?.let { n ->
+            item { NextEpisodeCard(n, asItem) { s -> if (seasons.any { it.number == s }) { season = s; selectedEp = null; streams = null } } }
         }
         if (meta.overview.isNotBlank()) item {
             Text(meta.overview, color = TextDim, modifier = Modifier.padding(16.dp))
@@ -390,5 +401,42 @@ private fun StreamRow(opt: StreamOption, tags: StreamTags, onClick: () -> Unit) 
             opt.addon + if (opt.url == null) " · torrent por Debrid" else " · directo",
             color = TextDim, fontSize = 11.sp
         )
+    }
+}
+
+/** "📅 Próximo episodio" en la ficha de la serie, con calendario y seguir. */
+@Composable
+private fun NextEpisodeCard(n: com.cinemapr.dannytv.data.ReleaseInfo, item: com.cinemapr.dannytv.data.Item, onSeason: (Int) -> Unit) {
+    val repo = DannyApp.repo
+    val ctx = LocalContext.current
+    val days = n.date?.let(Dates::daysUntil)
+    val upcoming = days != null && days >= 0
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .fillMaxWidth()
+            .background(Surface1, shape)
+            .border(1.dp, if (upcoming) Orange else Surface2, shape)
+            .padding(14.dp)
+    ) {
+        Text(
+            if (upcoming) "📅 Próximo episodio" else "📅 Próximo episodio: sin fecha",
+            color = Orange, fontWeight = FontWeight.Black, fontSize = 16.sp
+        )
+        Text(n.detail.removePrefix("Próximo: "), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        if (n.date != null) Text(Dates.pretty(n.date), color = if (upcoming) Cyan else TextDim, fontWeight = FontWeight.Bold)
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val following = repo.isFollowing(item)
+            NeonButton(if (following) "✓ Siguiendo" else "🔔 Seguir", secondary = following) { repo.toggleFollow(item) }
+            if (upcoming && n.date != null && !com.cinemapr.dannytv.DannyApp.isTv) {
+                NeonButton("📅 Calendario", secondary = true) {
+                    if (!Dates.addToCalendar(ctx, "${n.meta.title} · ${n.detail.removePrefix("Próximo: ")}", n.date, "Aviso de CinemaPR")) {
+                        UiBus.message = "Este equipo no tiene app de calendario"
+                    }
+                }
+            }
+            n.season?.let { s -> NeonButton("Ver temporada $s", secondary = true) { onSeason(s) } }
+        }
     }
 }

@@ -189,6 +189,23 @@ class Repo(val prefs: Prefs) {
 
     fun positionOf(key: String): Long = history.firstOrNull { it.item.key == key }?.position ?: 0L
 
+    /** Próximo episodio (TMDB + hora y canal de TVmaze) o fecha de estreno de una película. */
+    suspend fun releaseFor(base: Meta): ReleaseInfo {
+        var info = if (tmdb.enabled) tmdb.release(base) else ReleaseInfo(base, null, "Sin fecha anunciada")
+        if (info.meta.type == "tv") {
+            val imdb = info.meta.imdbId ?: base.imdbId
+                ?: if (tmdb.enabled) runCatching { tmdb.imdbId(info.meta) }.getOrNull() else null
+            val maze = imdb?.let { runCatching { TvMaze.next(it) }.getOrNull() }
+            if (maze != null && (info.date == null || info.date == maze.airdate)) {
+                info = ReleaseInfo(
+                    info.meta.copy(poster = info.meta.poster ?: maze.image, imdbId = imdb),
+                    maze.airdate, "Próximo: " + maze.detail, maze.season
+                )
+            }
+        }
+        return info
+    }
+
     /** Misma película/serie aunque una tenga solo el ID de TMDB y la otra solo el de IMDb. */
     private fun sameTitle(a: Item, b: Item): Boolean {
         if (a.key == b.key) return true
