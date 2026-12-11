@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -118,9 +119,13 @@ fun PosterCard(t: Tile, width: Int = 120) {
                 .background(Surface2)
                 .clickable(onClick = t.onClick)
         ) {
-            Placeholder(name)
+            var loaded by remember(t.image) { mutableStateOf(false) }
+            if (!loaded) Placeholder(name)
             if (t.image != null) {
-                AsyncImage(t.image, name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(
+                    t.image, name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                    onSuccess = { loaded = true }
+                )
             }
             tag?.let { TagBadge(it, Modifier.align(Alignment.TopStart)) }
             t.progress?.let { ProgressStrip(it, Modifier.align(Alignment.BottomCenter)) }
@@ -144,11 +149,13 @@ fun WideCard(t: Tile, width: Int = 180) {
                 .clickable(onClick = t.onClick),
             contentAlignment = Alignment.Center
         ) {
-            Placeholder(name)
+            var loaded by remember(t.image) { mutableStateOf(false) }
+            if (!loaded) Placeholder(name)
             if (t.image != null) {
                 // Logos de canales: completos, sin recortar
                 AsyncImage(
                     t.image, name, contentScale = ContentScale.Fit,
+                    onSuccess = { loaded = true },
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
@@ -240,6 +247,12 @@ fun NeonField(
     password: Boolean = false,
     keyboard: KeyboardType = KeyboardType.Uri
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val isTv = remember { com.cinemapr.dannytv.isTelevision(ctx) }
+    if (isTv) {
+        TvField(value, onChange, label, modifier, password, keyboard)
+        return
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -257,6 +270,71 @@ fun NeonField(
         ),
         modifier = modifier.fillMaxWidth()
     )
+}
+
+/**
+ * En el TV, pasar por un campo con el control no abre el teclado: solo se abre al pulsar OK sobre él,
+ * en una ventanita con «Listo».
+ */
+@Composable
+private fun TvField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier,
+    password: Boolean,
+    keyboard: KeyboardType
+) {
+    var editing by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .tvFocus(shape, 1.02f)
+            .clip(shape)
+            .background(Surface1)
+            .clickable { editing = true }
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Text(label, color = Cyan, fontSize = 12.sp)
+        Text(
+            when {
+                value.isBlank() -> "🔍 Pulsa OK para escribir"
+                password -> "•".repeat(value.length.coerceAtMost(16))
+                else -> value
+            },
+            color = if (value.isBlank()) TextDim else Color.White, fontSize = 16.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+    if (editing) {
+        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editing = false },
+            containerColor = Surface1,
+            title = { Text(label, color = Orange) },
+            text = {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { editing = false }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Cyan, unfocusedBorderColor = Surface2, cursorColor = Orange,
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth().focusRequester(fr)
+                )
+                androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { fr.requestFocus() } }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { editing = false }) { Text("Listo", color = Cyan) } },
+            dismissButton = {
+                if (value.isNotBlank()) androidx.compose.material3.TextButton(onClick = { onChange("") }) { Text("Borrar", color = TextDim) }
+            }
+        )
+    }
 }
 
 @Composable
