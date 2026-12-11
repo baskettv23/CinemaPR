@@ -412,9 +412,20 @@ fun Loading(text: String = "Cargando…", progress: Float? = null) {
 }
 
 @Composable
-fun Logo(fontSize: Int = 24) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+fun Logo(fontSize: Int = 24, byLine: Boolean = true) {
+    Row(verticalAlignment = Alignment.Bottom) {
         Text("CINEMA", color = Orange, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
         Text("PR", color = Cyan, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
+        if (byLine) {
+            Text(
+                "by DannyMamba",
+                color = Color.White.copy(alpha = 0.85f),
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                fontWeight = FontWeight.Bold,
+                fontSize = (fontSize * 0.6f).sp,
+                modifier = Modifier.padding(start = 8.dp, bottom = (fontSize * 0.08f).dp)
+            )
+        }
     }
 }
