@@ -64,6 +64,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.cinemapr.dannytv.DannyApp
 import com.cinemapr.dannytv.core.Const
+import com.cinemapr.dannytv.core.Dates
 import com.cinemapr.dannytv.ui.components.NeonButton
 import com.cinemapr.dannytv.ui.theme.Cyan
 import com.cinemapr.dannytv.ui.theme.DannyTheme
@@ -83,6 +84,18 @@ class PlayerActivity : ComponentActivity() {
     private var buffering by mutableStateOf(true)
     private var controlsVisible by mutableStateOf(true)
     private var resizeMode by mutableStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)
+    private var notice by mutableStateOf<String?>(null)
+    private var nextPrompt by mutableStateOf<NextPrompt?>(null)
+    private var endsText by mutableStateOf<String?>(null)
+
+    // Cambio automático de enlace
+    private var skips = 0
+    private var skipping = false
+    // Siguiente episodio
+    private var autoCount = 0
+    private var nextJob: kotlinx.coroutines.Job? = null
+
+    private data class NextPrompt(val stillWatching: Boolean, val seconds: Int)
 
     private val modes = listOf(
         AspectRatioFrameLayout.RESIZE_MODE_FIT to "Ajustar",
@@ -141,7 +154,8 @@ class PlayerActivity : ComponentActivity() {
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_READY) error = null
+                if (state == Player.STATE_READY) { error = null; notice = null }
+                if (state == Player.STATE_ENDED) onEnded()
             }
 
             override fun onPlayerError(e: PlaybackException) {
@@ -151,6 +165,7 @@ class PlayerActivity : ComponentActivity() {
                     p.play()
                     return
                 }
+                if (!isLive && trySkip(p.currentPosition)) return
                 error = "No se pudo reproducir (${e.errorCodeName})"
             }
         })
@@ -173,6 +188,101 @@ class PlayerActivity : ComponentActivity() {
         p.setMediaItem(mi.build(), if (startAt > 5_000) startAt else 0L)
         p.prepare()
         p.playWhenReady = true
+    }
+
+    /** Si el enlace falla en los primeros 3 minutos, prueba solo el siguiente (hasta 3 veces). */
+    private fun trySkip(positionMs: Long): Boolean {
+        if (!DannyApp.prefs.autoSkip || skipping) return false
+        if (skips >= 3 || positionMs > 180_000 || PlayerQueue.fallbacks.isEmpty()) return false
+        skipping = true
+        skips++
+        val resumeAt = positionMs
+        lifecycleScope.launch {
+            while (PlayerQueue.fallbacks.isNotEmpty()) {
+                val opt = PlayerQueue.fallbacks.first()
+                PlayerQueue.fallbacks = PlayerQueue.fallbacks.drop(1)
+                notice = "Ese enlace falló. Probando otro ($skips/3)…"
+                buffering = true
+                val url = runCatching { DannyApp.repo.resolveStream(opt) { notice = it } }.getOrNull()
+                if (url != null) {
+                    load(url, resumeAt)
+                    skipping = false
+                    return@launch
+                }
+            }
+            skipping = false
+            notice = null
+            error = "Ningún enlace de reserva funcionó"
+        }
+        return true
+    }
+
+    private fun hasNext(): Boolean {
+        val cur = PlayerQueue.current ?: return false
+        if (cur.kind == com.cinemapr.dannytv.data.Kind.LIVE) return false
+        return PlayerQueue.episode != null ||
+            (cur.group.startsWith("Temporada") && PlayerQueue.items.size > 1 && PlayerQueue.index < PlayerQueue.items.lastIndex)
+    }
+
+    private fun onEnded() {
+        saveProgress()
+        if (!DannyApp.prefs.autoNext || !hasNext()) return
+        nextJob?.cancel()
+        if (autoCount >= AutoNext.threshold()) {
+            nextPrompt = NextPrompt(stillWatching = true, seconds = 0)
+            return
+        }
+        nextJob = lifecycleScope.launch {
+            for (sec in 10 downTo 1) {
+                nextPrompt = NextPrompt(stillWatching = false, seconds = sec)
+                kotlinx.coroutines.delay(1000)
+            }
+            nextPrompt = null
+            autoCount++
+            playNext()
+        }
+    }
+
+    private fun cancelNext() {
+        nextJob?.cancel()
+        nextPrompt = null
+    }
+
+    private fun playNext() {
+        nextJob?.cancel()
+        nextPrompt = null
+        skips = 0
+        val ep = PlayerQueue.episode
+        if (ep != null) {
+            buffering = true
+            lifecycleScope.launch {
+                val r = AutoNext.find(ep) { notice = it }
+                notice = null
+                if (r == null) { error = "No encontré el siguiente episodio"; return@launch }
+                PlayerQueue.episode = r.ctx
+                PlayerQueue.fallbacks = r.fallbacks
+                PlayerQueue.current = r.item
+                PlayerQueue.items = listOf(r.item)
+                PlayerQueue.index = 0
+                title = r.item.title
+                load(r.url)
+            }
+            return
+        }
+        val list = PlayerQueue.items
+        val idx = PlayerQueue.index + 1
+        if (idx > list.lastIndex) return
+        val item = list[idx]
+        PlayerQueue.index = idx
+        PlayerQueue.current = item
+        PlayerQueue.fallbacks = emptyList()
+        title = item.title
+        buffering = true
+        lifecycleScope.launch {
+            runCatching { DannyApp.repo.resolve(item) }
+                .onSuccess { load(it, if (DannyApp.prefs.resume) DannyApp.repo.positionOf(item.key) else 0L) }
+                .onFailure { error = it.message ?: "Error" }
+        }
     }
 
     private fun zap(delta: Int) {
@@ -205,7 +315,13 @@ class PlayerActivity : ComponentActivity() {
         if (p.currentPosition > 10_000) DannyApp.repo.savePosition(item, p.currentPosition, dur)
     }
 
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        autoCount = 0
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) autoCount = 0
         if (event.action == KeyEvent.ACTION_DOWN && isLive && DannyApp.prefs.pluginZapping) {
             val hidden = !controlsVisible
             when (event.keyCode) {
@@ -252,6 +368,56 @@ class PlayerActivity : ComponentActivity() {
                 CircularProgressIndicator(color = Orange, modifier = Modifier.align(Alignment.Center))
             }
 
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                while (true) {
+                    endsText = if (isLive) null else {
+                        val d = p.duration
+                        if (d == C.TIME_UNSET || d <= 0) null else Dates.remaining(p.currentPosition, d)
+                    }
+                    kotlinx.coroutines.delay(1000)
+                }
+            }
+
+            notice?.let { n ->
+                Text(
+                    n, color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 90.dp)
+                        .background(Color(0xE6101018), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                )
+            }
+
+            nextPrompt?.let { np ->
+                Column(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(28.dp)
+                        .background(Color(0xF0101018), RoundedCornerShape(16.dp))
+                        .padding(18.dp)
+                ) {
+                    if (np.stillWatching) {
+                        Text("¿Sigues viendo?", color = Orange, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                        Text("Pausamos para no seguir solo mientras duermes.", color = Color.White, fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Row {
+                            NeonButton("Seguir viendo") { autoCount = 0; playNext() }
+                            Spacer(Modifier.width(10.dp))
+                            NeonButton("Salir", secondary = true) { finish() }
+                        }
+                    } else {
+                        Text("Siguiente episodio en ${np.seconds} s", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Row {
+                            NeonButton("Ver ahora") { autoCount = 0; playNext() }
+                            Spacer(Modifier.width(10.dp))
+                            NeonButton("Cancelar", secondary = true) { cancelNext() }
+                        }
+                    }
+                }
+            }
+
             AnimatedVisibility(controlsVisible, enter = fadeIn(), exit = fadeOut()) {
                 Row(
                     Modifier
@@ -263,10 +429,13 @@ class PlayerActivity : ComponentActivity() {
                     IconButton(onClick = { finish() }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás", tint = Color.White)
                     }
-                    Text(
-                        title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        endsText?.let { Text(it, color = Cyan, fontSize = 13.sp) }
+                    }
                     if (isLive && PlayerQueue.items.size > 1) {
                         IconButton(onClick = { zap(-1) }) { Icon(Icons.Rounded.SkipPrevious, "Canal anterior", tint = Cyan) }
                         IconButton(onClick = { zap(1) }) { Icon(Icons.Rounded.SkipNext, "Canal siguiente", tint = Cyan) }

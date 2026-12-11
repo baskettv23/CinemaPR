@@ -103,6 +103,18 @@ class Prefs(ctx: Context) {
     var resume: Boolean
         get() = bool("resume", true)
         set(v) = putBool("resume", v)
+    var linkLanguage: String
+        get() = str("link_lang", "latino")
+        set(v) = putStr("link_lang", v)
+    var hideIncompatible: Boolean
+        get() = bool("hide_incompat", true)
+        set(v) = putBool("hide_incompat", v)
+    var autoNext: Boolean
+        get() = bool("auto_next", true)
+        set(v) = putBool("auto_next", v)
+    var autoSkip: Boolean
+        get() = bool("auto_skip", true)
+        set(v) = putBool("auto_skip", v)
     var autoUpdate: Boolean
         get() = bool("auto_update", true)
         set(v) = putBool("auto_update", v)

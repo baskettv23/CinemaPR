@@ -7,7 +7,7 @@ import java.net.URLEncoder
 
 data class TmdbSeason(val number: Int, val name: String, val episodes: Int)
 data class ReleaseInfo(val meta: Meta, val date: String?, val detail: String)
-data class TmdbEpisode(val season: Int, val number: Int, val name: String, val overview: String, val still: String?)
+data class TmdbEpisode(val season: Int, val number: Int, val name: String, val overview: String, val still: String?, val runtime: Int = 0)
 
 class Tmdb(private val prefs: Prefs) {
     private val api = "https://api.themoviedb.org/3"
@@ -120,6 +120,9 @@ class Tmdb(private val prefs: Prefs) {
         return out
     }
 
+    /** Duración de la película en minutos. */
+    suspend fun movieRuntime(id: Int): Int? = call("movie/$id").optInt("runtime").takeIf { it > 0 }
+
     suspend fun imdbId(meta: Meta): String? {
         val id = meta.tmdbId ?: return meta.imdbId
         return call("${meta.type}/$id/external_ids").optString("imdb_id").ifBlank { null }
@@ -147,7 +150,7 @@ class Tmdb(private val prefs: Prefs) {
         val out = ArrayList<TmdbEpisode>()
         arr.forEachObj { e ->
             out += TmdbEpisode(season, e.optInt("episode_number"), e.optString("name"),
-                e.optString("overview"), img(e.optString("still_path"), "w300"))
+                e.optString("overview"), img(e.optString("still_path"), "w300"), e.optInt("runtime"))
         }
         return out
     }

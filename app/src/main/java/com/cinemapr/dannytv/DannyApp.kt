@@ -13,6 +13,7 @@ class DannyApp : Application() {
         installCrashLogger()
         prefs = Prefs(this)
         repo = Repo(prefs)
+        Thread { com.cinemapr.dannytv.data.DeviceCaps.detect() }.start()
     }
 
     /** Si la app se cierra, guarda el error para mostrarlo la próxima vez. */

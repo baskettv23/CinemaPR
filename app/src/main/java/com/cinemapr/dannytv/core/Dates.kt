@@ -44,6 +44,30 @@ object Dates {
         }
     }
 
+    /** "45 min", "1 h 56 min", "2 h". */
+    fun duration(min: Int): String = when {
+        min < 60 -> "$min min"
+        min % 60 == 0 -> "${min / 60} h"
+        else -> "${min / 60} h ${min % 60} min"
+    }
+
+    private fun clockIn(min: Int): String {
+        val c = Calendar.getInstance()
+        c.add(Calendar.MINUTE, min)
+        return SimpleDateFormat("h:mm a", Locale.US).format(c.time)
+    }
+
+    /** Sin empezar: "1 h 56 min · termina a las 11:18 PM". */
+    fun endsAt(min: Int?): String? = if (min == null || min <= 0) null else "${duration(min)} · termina a las ${clockIn(min)}"
+
+    /** Empezado: "Quedan 34 min · termina a las 11:18 PM". */
+    fun remaining(posMs: Long, durMs: Long): String? {
+        if (durMs <= 0) return null
+        val left = ((durMs - posMs).coerceAtLeast(0) + 30_000) / 60_000
+        return if (left < 1) "Queda menos de un minuto"
+        else "${if (left == 1L) "Queda" else "Quedan"} ${duration(left.toInt())} · termina a las ${clockIn(left.toInt())}"
+    }
+
     /** Abre el calendario del equipo con el estreno como evento de todo el día. */
     fun addToCalendar(ctx: Context, title: String, d: String, description: String): Boolean {
         val f = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }

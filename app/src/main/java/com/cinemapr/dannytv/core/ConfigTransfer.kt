@@ -11,9 +11,9 @@ import org.json.JSONObject
 object ConfigTransfer {
     private val strings = listOf(
         "tmdb_key", "lang", "rd_token", "rd_refresh", "rd_cid", "rd_secret", "torbox_key",
-        "debrid_pref", "buffer", "aspect", "ua"
+        "debrid_pref", "buffer", "aspect", "ua", "link_lang"
     )
-    private val bools = listOf("resume", "ext_player", "auto_update", "pl_match", "pl_adult", "pl_zap", "pl_catalogs")
+    private val bools = listOf("resume", "ext_player", "auto_update", "pl_match", "pl_adult", "pl_zap", "pl_catalogs", "hide_incompat", "auto_next", "auto_skip")
 
     fun export(p: Prefs): String {
         val o = JSONObject().put("app", "CinemaPR").put("v", 1)

@@ -459,6 +459,30 @@ private fun PlayerSection() {
     var ua by remember { mutableStateOf(prefs.userAgent) }
     var ext by remember { mutableStateOf(prefs.externalPlayer) }
     var resume by remember { mutableStateOf(prefs.resume) }
+    var linkLang by remember { mutableStateOf(prefs.linkLanguage) }
+    var hideInc by remember { mutableStateOf(prefs.hideIncompatible) }
+    var autoNext by remember { mutableStateOf(prefs.autoNext) }
+    var autoSkip by remember { mutableStateOf(prefs.autoSkip) }
+
+    Text("Idioma preferido de los enlaces", color = Color.White)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("latino" to "🇲🇽 Latino", "castellano" to "🇪🇸 Castellano", "ingles" to "🇺🇸 Inglés").forEach { (k, n) ->
+            Chip(n, linkLang == k) { linkLang = k; prefs.linkLanguage = k }
+        }
+    }
+    ToggleRow("Siguiente episodio automático", "Cuenta 10 s y sigue; tras 3 seguidos (1 de madrugada) pregunta «¿Sigues viendo?»", autoNext) {
+        autoNext = it; prefs.autoNext = it
+    }
+    ToggleRow("Cambiar de enlace si falla", "Si un enlace no arranca, prueba solo el siguiente (hasta 3)", autoSkip) {
+        autoSkip = it; prefs.autoSkip = it
+    }
+    ToggleRow(
+        "Ocultar enlaces incompatibles",
+        "Este equipo: hasta ${com.cinemapr.dannytv.data.DeviceCaps.maxHeight}p" +
+            (if (com.cinemapr.dannytv.data.DeviceCaps.dolbyVision) " · Dolby Vision" else " · sin Dolby Vision") +
+            (if (com.cinemapr.dannytv.data.DeviceCaps.hevc) " · HEVC" else " · sin HEVC"),
+        hideInc
+    ) { hideInc = it; prefs.hideIncompatible = it }
 
     Text("Búfer", color = Color.White)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

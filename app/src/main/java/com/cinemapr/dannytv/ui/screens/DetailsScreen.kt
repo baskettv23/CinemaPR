@@ -42,6 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.foundation.clickable
+import com.cinemapr.dannytv.core.Dates
+import com.cinemapr.dannytv.data.Lang
+import com.cinemapr.dannytv.data.StreamClassifier
+import com.cinemapr.dannytv.data.StreamTags
+import com.cinemapr.dannytv.player.EpisodeCtx
+import com.cinemapr.dannytv.ui.theme.Danger
+import com.cinemapr.dannytv.ui.theme.Surface1
 import com.cinemapr.dannytv.DannyApp
 import com.cinemapr.dannytv.data.Kind
 import com.cinemapr.dannytv.data.Meta
@@ -88,6 +96,10 @@ fun DetailsScreen(nav: Nav, start: Meta) {
     var streams by remember(start) { mutableStateOf<List<StreamOption>?>(null) }
     var loadingStreams by remember(start) { mutableStateOf(false) }
     var note by remember(start) { mutableStateOf<String?>(null) }
+    var langFilter by remember(start) { mutableStateOf<Lang?>(null) }
+    var showAll by remember(start) { mutableStateOf(false) }
+    var runtime by remember(start) { mutableStateOf<Int?>(null) }
+    val ranked = remember(streams) { StreamClassifier.rank(streams.orEmpty(), prefs.linkLanguage) }
 
     fun fetchStreams(s: Int?, e: Int?) {
         scope.launch {
@@ -121,7 +133,14 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                 val url = repo.resolveStream(opt) { UiBus.busy = it }
                 val ep = selectedEp
                 val item = if (!isMovie && ep != null) meta.toItem(season, ep) else meta.toItem()
-                Launcher.play(ctx, item, url)
+                // Reserva: los siguientes compatibles, primero los del mismo idioma
+                val chosenLang = StreamClassifier.classify(opt).lang
+                val backups = ranked.filter { it.first != opt && it.second.compatible }
+                    .sortedBy { if (it.second.lang == chosenLang) 0 else 1 }
+                    .map { it.first }.take(8)
+                val im = imdb
+                val epCtx = if (!isMovie && ep != null && im != null) EpisodeCtx(meta, im, season, ep) else null
+                Launcher.play(ctx, item, url, fallbacks = backups, episode = epCtx)
             } catch (e: Exception) {
                 UiBus.message = e.message ?: "Error"
             } finally {
@@ -146,7 +165,10 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                 }
             }
         }
-        if (isMovie) fetchStreams(null, null)
+        if (isMovie) {
+            fetchStreams(null, null)
+            meta.tmdbId?.let { id -> runtime = runCatching { repo.tmdb.movieRuntime(id) }.getOrNull() }
+        }
     }
 
     LaunchedEffect(start, season, meta.tmdbId) {
@@ -189,7 +211,14 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                         if (meta.rating > 0) "★ %.1f".format(meta.rating) else null,
                         if (isMovie) "Película" else "Serie"
                     ).joinToString("  ·  ")
-                    Text(info, color = Cyan, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 6.dp))
+                    Text(info, color = Cyan, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                    if (isMovie) {
+                        val pos = repo.positionOf(asItem.key)
+                        val rt = runtime
+                        val ends = if (pos > 60_000 && rt != null) Dates.remaining(pos, rt * 60_000L) else Dates.endsAt(rt)
+                        ends?.let { Text("⏱ $it", color = Orange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NeonButton(if (repo.isFavorite(asItem)) "✓ En mi lista" else "+ Mi lista", secondary = true) {
                             repo.toggleFavorite(asItem)
@@ -220,7 +249,9 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                 items(episodes) { e ->
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         MenuRow(
-                            "E${e.number} · ${e.name}", e.overview.ifBlank { null },
+                            "E${e.number} · ${e.name}",
+                            listOfNotNull(Dates.endsAt(e.runtime.takeIf { it > 0 })?.let { "⏱ $it" }, e.overview.ifBlank { null })
+                                .joinToString("\n").ifBlank { null },
                             accent = if (selectedEp == e.number) Cyan else Orange
                         ) { selectedEp = e.number; fetchStreams(season, e.number) }
                     }
@@ -254,14 +285,33 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                     }
                 }
             }
-            items(streams.orEmpty()) { opt ->
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    MenuRow(
-                        opt.title.ifBlank { "Enlace" },
-                        opt.addon + if (opt.url == null) " · torrent (Debrid)" else " · directo",
-                        accent = if (opt.url != null) Cyan else Orange
-                    ) { playStream(opt) }
+            if (ranked.isNotEmpty()) {
+                val counts = ranked.groupingBy { it.second.lang }.eachCount()
+                item {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item { Chip("Todos (${ranked.size})", langFilter == null) { langFilter = null } }
+                        items(Lang.entries.filter { (counts[it] ?: 0) > 0 }) { l ->
+                            Chip("${l.flag} ${l.label} (${counts[l]})", langFilter == l) { langFilter = l }
+                        }
+                    }
                 }
+            }
+            val filtered = ranked.filter { langFilter == null || it.second.lang == langFilter }
+            val hidden = if (prefs.hideIncompatible && !showAll) filtered.count { !it.second.compatible } else 0
+            val visibleStreams = if (hidden > 0) filtered.filter { it.second.compatible } else filtered
+            items(visibleStreams) { (opt, tags) ->
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    StreamRow(opt, tags) { playStream(opt) }
+                }
+            }
+            if (hidden > 0) item {
+                NeonButton(
+                    "Mostrar $hidden enlaces que este equipo quizá no reproduce",
+                    Modifier.padding(16.dp), secondary = true
+                ) { showAll = true }
             }
         }
 
@@ -282,5 +332,56 @@ private fun Stepper(label: String, value: Int, onChange: (Int) -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp).background(Surface2, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
         )
         NeonButton("+", secondary = true) { onChange(value + 1) }
+    }
+}
+
+@Composable
+private fun Badge(text: String, bg: Color, fg: Color = Color.Black) {
+    Text(
+        text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = Modifier.background(bg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+    )
+}
+
+@Composable
+private fun StreamRow(opt: StreamOption, tags: StreamTags, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .tvFocus(shape, 1.02f)
+            .clip(shape)
+            .background(Surface1)
+            .clickable(onClick = onClick)
+            .padding(12.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Badge(
+                "${tags.lang.flag} ${tags.lang.label}",
+                when (tags.lang) {
+                    Lang.LATINO -> Orange
+                    Lang.CASTELLANO, Lang.ESPANOL -> Cyan
+                    else -> Surface2
+                },
+                if (tags.lang == Lang.INGLES || tags.lang == Lang.ORIGINAL) Color.White else Color.Black
+            )
+            tags.quality?.let { Badge(it, if ((tags.height ?: 0) >= 2160) Color(0xFFFFD23F) else Color.White) }
+            if (tags.dv) Badge("DV", Color(0xFFB388FF))
+            if (tags.hdr) Badge("HDR", Color(0xFFFFB74D))
+            if (tags.hevc) Badge("HEVC", Surface2, Color.White)
+            tags.audio?.let { Badge(it, Surface2, Color.White) }
+            tags.sizeGb?.let { Badge(if (it >= 1) "%.1f GB".format(it) else "${(it * 1024).toInt()} MB", Surface2, Color.White) }
+            if (tags.cached || opt.url != null) Badge("⚡", Color(0xFF00E676))
+            if (!tags.compatible) Badge("⚠", Danger, Color.White)
+        }
+        Text(
+            opt.title.ifBlank { "Enlace" }, color = Color.White, fontSize = 12.sp,
+            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        Text(
+            opt.addon + if (opt.url == null) " · torrent por Debrid" else " · directo",
+            color = TextDim, fontSize = 11.sp
+        )
     }
 }
