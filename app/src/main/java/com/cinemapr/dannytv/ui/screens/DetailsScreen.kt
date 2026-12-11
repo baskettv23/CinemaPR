@@ -119,10 +119,22 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                 addons.isEmpty() -> note = "Instala un addon de enlaces (por ejemplo Torrentio) en Ajustes › Addons."
                 else -> {
                     val sid = if (s != null && e != null) "$id:$s:$e" else id
-                    streams = addons.map { a ->
-                        async { runCatching { Stremio.streams(a, type, sid) }.getOrElse { emptyList() } }
-                    }.awaitAll().flatten()
-                    if (streams.isNullOrEmpty()) note = "Ningún addon devolvió enlaces para este título."
+                    // Cada addon aparece en cuanto responde; uno lento no frena a los demás (máx. 20 s)
+                    val found = ArrayList<StreamOption>()
+                    kotlinx.coroutines.coroutineScope {
+                        addons.forEach { a ->
+                            launch {
+                                val r = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+                                    runCatching { Stremio.streams(a, type, sid) }.getOrElse { emptyList() }
+                                }.orEmpty()
+                                if (r.isNotEmpty()) {
+                                    found += r
+                                    streams = found.toList()
+                                }
+                            }
+                        }
+                    }
+                    if (found.isEmpty()) { streams = emptyList(); note = "Ningún addon devolvió enlaces para este título." }
                 }
             }
             loadingStreams = false
@@ -153,6 +165,7 @@ fun DetailsScreen(nav: Nav, start: Meta) {
     }
 
     LaunchedEffect(start) {
+        if (isMovie && imdb != null) fetchStreams(null, null)
         if (repo.tmdb.enabled) {
             val im = imdb
             if (meta.tmdbId == null && im != null) {
@@ -169,7 +182,7 @@ fun DetailsScreen(nav: Nav, start: Meta) {
             }
         }
         if (isMovie) {
-            fetchStreams(null, null)
+            if (streams == null && !loadingStreams) fetchStreams(null, null)
             meta.tmdbId?.let { id -> runtime = runCatching { repo.tmdb.movieRuntime(id) }.getOrNull() }
         }
     }
@@ -193,8 +206,9 @@ fun DetailsScreen(nav: Nav, start: Meta) {
     }
 
     val asItem = meta.toItem()
-    val matches = remember(meta.title, repo.version) {
-        if (prefs.pluginIptvMatch) repo.matches(meta.title, if (isMovie) Kind.MOVIE else Kind.SERIES) else emptyList()
+    var matches by remember(start) { mutableStateOf<List<com.cinemapr.dannytv.data.Item>>(emptyList()) }
+    LaunchedEffect(meta.title, repo.version) {
+        matches = if (prefs.pluginIptvMatch) repo.matches(meta.title, if (isMovie) Kind.MOVIE else Kind.SERIES) else emptyList()
     }
 
     LazyColumn(Modifier.fillMaxSize()) {

@@ -57,8 +57,9 @@ fun CatalogScreen(nav: Nav, kind: Kind) {
         }
     }
 
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+    MainHeader(nav)
     LazyColumn(Modifier.fillMaxSize()) {
-        item { MainHeader(nav) }
         item {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Mis listas IPTV", mode == 0) { mode = 0 }
@@ -95,6 +96,7 @@ fun CatalogScreen(nav: Nav, kind: Kind) {
             rows.forEach { (n, p, list) -> item { TileRow(n, list.map { it.tile(nav) }) { nav.go(Route.MetaGrid(n, p)) } } }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
     }
 }
 

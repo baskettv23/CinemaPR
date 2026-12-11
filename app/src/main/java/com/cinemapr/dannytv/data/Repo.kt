@@ -147,6 +147,7 @@ class Repo(val prefs: Prefs) {
             }
             items = all
             index = try { buildIndex(all) } catch (e: OutOfMemoryError) { Index() }
+            withContext(Dispatchers.Default) { runCatching { ensureTitleIndex() } }
             error = errs.joinToString("\n").ifBlank { null }
             version++
         } finally {
@@ -188,21 +189,39 @@ class Repo(val prefs: Prefs) {
         }
     }
 
-    /** Busca en las listas IPTV títulos que coincidan (plugin "Coincidencias IPTV"). */
-    fun matches(title: String, kind: Kind): List<Item> {
-        val t = norm(title)
-        if (t.length < 3) return emptyList()
-        return items.asSequence().filter { it.kind == kind && norm(it.title).contains(t) }.take(10).toList()
+    /** Títulos ya normalizados (se calculan una vez al cargar, en segundo plano). */
+    @Volatile private var titleIndex: List<Pair<String, Item>> = emptyList()
+    private var titleIndexFor: List<Item>? = null
+
+    @Synchronized
+    private fun ensureTitleIndex(): List<Pair<String, Item>> {
+        val src = items
+        if (titleIndexFor !== src) {
+            titleIndex = src.map { norm(it.title) to it }
+            titleIndexFor = src
+        }
+        return titleIndex
     }
 
-    fun search(q: String): List<Item> {
-        val t = norm(q)
-        if (t.isBlank()) return emptyList()
-        return items.asSequence().filter { norm(it.title).contains(t) }.take(120).toList()
+    /** Busca en las listas IPTV títulos que coincidan (plugin "Coincidencias IPTV"). Fuera del hilo principal. */
+    suspend fun matches(title: String, kind: Kind): List<Item> = withContext(Dispatchers.Default) {
+        val t = norm(title)
+        if (t.length < 3) return@withContext emptyList()
+        ensureTitleIndex().asSequence().filter { it.second.kind == kind && it.first.contains(t) }.map { it.second }.take(10).toList()
     }
+
+    suspend fun search(q: String): List<Item> = withContext(Dispatchers.Default) {
+        val t = norm(q)
+        if (t.isBlank()) return@withContext emptyList()
+        ensureTitleIndex().asSequence().filter { it.first.contains(t) }.map { it.second }.take(120).toList()
+    }
+
+    private val rMarks = Regex("\\p{Mn}+")
+    private val rOther = Regex("[^a-z0-9 ]")
+    private val rSpaces = Regex("\\s+")
 
     private fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "").replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        .replace(rMarks, "").replace(rOther, " ").replace(rSpaces, " ").trim()
 
     // ----- Mi lista e historial -----
     fun isFavorite(item: Item) = favorites.any { it.key == item.key }
