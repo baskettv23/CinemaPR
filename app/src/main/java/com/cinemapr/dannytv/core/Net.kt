@@ -7,6 +7,8 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -54,6 +56,12 @@ object Net {
             val fb = FormBody.Builder()
             form.forEach { (k, v) -> fb.add(k, v) }
             exec(builder(url, headers).post(fb.build()).build())
+        }
+
+    suspend fun postJson(url: String, json: String): String =
+        withContext(Dispatchers.IO) {
+            val body = json.toRequestBody("application/json; charset=utf-8".toMediaType())
+            exec(builder(url, emptyMap()).post(body).build())
         }
 
     suspend fun postMultipart(url: String, parts: Map<String, String>, headers: Map<String, String> = emptyMap()): String =

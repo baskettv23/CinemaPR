@@ -84,7 +84,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleLink(intent)
         setContent { DannyTheme { App() } }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** cinemapr://send?host=IP:PUERTO&pin=1234 (viene del QR del TV). */
+    private fun handleLink(i: android.content.Intent?) {
+        val d = i?.data ?: return
+        if (d.scheme == "cinemapr" && d.host == "send") {
+            val host = d.getQueryParameter("host")
+            val pin = d.getQueryParameter("pin")
+            if (!host.isNullOrBlank() && !pin.isNullOrBlank()) pendingSend = host to pin
+        }
+    }
+
+    companion object {
+        var pendingSend by mutableStateOf<Pair<String, String>?>(null)
     }
 }
 
@@ -138,6 +158,38 @@ fun App() {
             dismissButton = {
                 TextButton(onClick = { DannyApp.crashFile(ctx).delete(); crash = null }) { Text("Cerrar", color = TextDim) }
             }
+        )
+    }
+
+    MainActivity.pendingSend?.let { (host, pin) ->
+        AlertDialog(
+            onDismissRequest = { MainActivity.pendingSend = null },
+            containerColor = Surface1,
+            title = { Text("¿Pasar todo a tu TV?", color = Orange) },
+            text = {
+                Text(
+                    "Se envían tus listas, addons, favoritos, lo que sigues, TMDB, Real-Debrid, TorBox y los ajustes del reproductor al TV ($host).",
+                    color = Color.White
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    MainActivity.pendingSend = null
+                    scope.launch {
+                        UiBus.busy = "Enviando al TV…"
+                        try {
+                            val json = com.cinemapr.dannytv.core.ConfigTransfer.export(prefs)
+                            val r = com.cinemapr.dannytv.core.Net.postJson("http://$host/import?pin=$pin", json)
+                            UiBus.message = "✓ Enviado al TV: $r"
+                        } catch (e: Exception) {
+                            UiBus.message = "No se pudo enviar: ${e.message}. ¿Están en el mismo Wi-Fi?"
+                        } finally {
+                            UiBus.busy = null
+                        }
+                    }
+                }) { Text("Enviar", color = Cyan) }
+            },
+            dismissButton = { TextButton(onClick = { MainActivity.pendingSend = null }) { Text("Cancelar", color = TextDim) } }
         )
     }
 

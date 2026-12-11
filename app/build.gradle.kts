@@ -67,5 +67,6 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.coil)
     implementation(libs.okhttp)
+    implementation(libs.zxing)
     implementation(libs.coroutines)
 }

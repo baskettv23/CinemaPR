@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -585,87 +586,123 @@ private fun AboutSection() {
 // ---------------- Pasar a Google TV ----------------
 @Composable
 private fun TransferSection() {
-    val prefs = DannyApp.prefs
-    val repo = DannyApp.repo
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var sharing by remember { mutableStateOf(com.cinemapr.dannytv.core.ShareServer.running) }
-    var ip by remember { mutableStateOf(com.cinemapr.dannytv.core.ShareServer.localIp()) }
-    var address by remember { mutableStateOf("") }
-    var pin by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf<String?>(null) }
+    val isTv = remember { com.cinemapr.dannytv.isTelevision(ctx) }
+    var tvMode by remember { mutableStateOf(isTv) }
 
     androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { com.cinemapr.dannytv.core.ShareServer.stop() }
+        onDispose {
+            com.cinemapr.dannytv.core.ShareServer.onReceived = null
+            com.cinemapr.dannytv.core.ShareServer.stop()
+        }
     }
 
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("📺 Estoy en el TV", tvMode) { tvMode = true }
+        Chip("📱 Estoy en el teléfono", !tvMode) { tvMode = false }
+    }
+    if (tvMode) ReceiveOnTv() else SendFromPhone()
+}
+
+/** En el TV: muestra un QR. El teléfono lo escanea con la cámara y listo. */
+@Composable
+private fun ReceiveOnTv() {
+    val ctx = LocalContext.current
+    val repo = DannyApp.repo
+    val server = com.cinemapr.dannytv.core.ShareServer
+    var url by remember { mutableStateOf<String?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var received by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        try {
+            server.start(ctx, com.cinemapr.dannytv.core.ShareServer.Mode.RECEIVE)
+            url = server.receiveUrl()
+            if (url == null) err = "Este TV no está conectado al Wi-Fi o a la red."
+        } catch (e: Exception) {
+            err = "No se pudo preparar: ${e.message}"
+        }
+        server.onReceived = { summary ->
+            repo.scope.launch {
+                received = summary
+                UiBus.message = "✓ Recibido del teléfono: $summary"
+                repo.refreshLibrary()
+                val pending = DannyApp.prefs.str("pending_addon")
+                if (pending.isNotBlank()) {
+                    DannyApp.prefs.putStr("pending_addon", "")
+                    runCatching { Stremio.install(pending) }.onSuccess { a ->
+                        DannyApp.prefs.addons = DannyApp.prefs.addons.filterNot { it.manifestUrl == a.manifestUrl } + a
+                    }
+                }
+                repo.reloadAsync()
+                repo.touch()
+            }
+        }
+    }
+
+    Text("Recibir listas y cuentas en este TV", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+    err?.let { Text(it, color = Danger) }
+    url?.let { u ->
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            com.cinemapr.dannytv.ui.components.QrCode(u, 230.dp)
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f)) {
+                Text("1. Conecta el teléfono al mismo Wi-Fi.", color = Color.White)
+                Text("2. Abre la cámara y apunta a este código.", color = Color.White, modifier = Modifier.padding(top = 6.dp))
+                Text("3. Toca «Enviar todo desde mi app CinemaPR», o escribe ahí tu lista y tus claves.", color = Color.White, modifier = Modifier.padding(top = 6.dp))
+                Text("Sin cámara: abre en el teléfono", color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+                Text(u, color = Cyan, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
+    }
+    received?.let {
+        Column(Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(14.dp)).padding(16.dp)) {
+            Text("✓ Recibido", color = Cyan, fontWeight = FontWeight.Black, fontSize = 22.sp)
+            Text(it, color = Color.White)
+        }
+    }
+}
+
+/** En el teléfono: pasar la app al TV, y cómo pasar las listas. */
+@Composable
+private fun SendFromPhone() {
+    val ctx = LocalContext.current
+    val server = com.cinemapr.dannytv.core.ShareServer
+    var sharing by remember { mutableStateOf(false) }
+    var ip by remember { mutableStateOf<String?>(null) }
+
+    SectionTitle("1 · Instalar CinemaPR en el TV", Modifier.padding(start = 0.dp))
     Text(
-        "El teléfono y el Google TV tienen que estar en el mismo Wi-Fi. Deja esta pantalla abierta en el teléfono mientras pasas todo.",
+        "En el Google TV: instala «Downloader» de Google Play y dale permiso en Ajustes › Apps › Seguridad › Fuentes desconocidas.",
         color = TextDim
     )
-
-    SectionTitle("1 · En el teléfono: compartir", Modifier.padding(start = 0.dp))
     if (!sharing) {
-        NeonButton("Activar envío al TV") {
+        NeonButton("Pasar la app desde este teléfono") {
             try {
-                com.cinemapr.dannytv.core.ShareServer.start(ctx)
-                ip = com.cinemapr.dannytv.core.ShareServer.localIp()
+                server.start(ctx, com.cinemapr.dannytv.core.ShareServer.Mode.SEND)
+                ip = server.localIp()
                 sharing = true
             } catch (e: Exception) {
                 UiBus.message = "No se pudo activar: ${e.message}"
             }
         }
     } else {
-        val addr = if (ip != null) "http://$ip:${com.cinemapr.dannytv.core.ShareServer.PORT}" else null
         Column(Modifier.fillMaxWidth().background(Surface1, RoundedCornerShape(14.dp)).padding(16.dp)) {
-            if (addr == null) {
-                Text("No encontré la IP. Conecta el teléfono al Wi-Fi.", color = Danger)
-            } else {
-                Text("Dirección para el TV:", color = TextDim)
-                Text(addr, color = Cyan, fontWeight = FontWeight.Black, fontSize = 24.sp)
-                Text("PIN:", color = TextDim, modifier = Modifier.padding(top = 8.dp))
-                Text(com.cinemapr.dannytv.core.ShareServer.pin, color = Orange, fontWeight = FontWeight.Black, fontSize = 34.sp)
+            if (ip == null) Text("Conecta el teléfono al Wi-Fi.", color = Danger)
+            else {
+                Text("En Downloader escribe:", color = TextDim)
+                Text("$ip:${com.cinemapr.dannytv.core.ShareServer.PORT}", color = Cyan, fontWeight = FontWeight.Black, fontSize = 30.sp)
+                Text("Deja esta pantalla abierta hasta que termine de bajar.", color = TextDim, fontSize = 12.sp)
             }
         }
-        NeonButton("Detener", secondary = true) { com.cinemapr.dannytv.core.ShareServer.stop(); sharing = false }
+        NeonButton("Detener", secondary = true) { server.stop(); sharing = false }
     }
+    Text("Sin el teléfono, en Downloader:", color = TextDim, modifier = Modifier.padding(top = 6.dp))
+    Text("github.com/${Const.GITHUB_REPO}/releases/latest/download/CinemaPR.apk", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
 
-    SectionTitle("2 · En el Google TV: instalar la app", Modifier.padding(start = 0.dp))
+    SectionTitle("2 · Pasar tus listas y cuentas", Modifier.padding(start = 0.dp))
     Text(
-        "• En el Google TV instala la app \"Downloader\" (de AFTVnews) desde Google Play.\n" +
-            "• Ajustes del TV › Sistema › Acerca de › toca 7 veces \"Compilación del SO\" para activar opciones de desarrollador.\n" +
-            "• Ajustes › Apps › Seguridad › Apps desconocidas › permite \"Downloader\".\n" +
-            "• Abre Downloader y escribe la dirección de arriba (con el envío activado). Se baja CinemaPR y se instala.",
+        "En el TV abre CinemaPR › Ajustes › Pasar a Google TV. Sale un código QR: escanéalo con la cámara de este teléfono y toca «Enviar todo». ¡Eso es todo!",
         color = Color.White
     )
-    Text("Sin teléfono también puedes escribir en Downloader:", color = TextDim, modifier = Modifier.padding(top = 6.dp))
-    Text("github.com/${Const.GITHUB_REPO}/releases/latest/download/CinemaPR.apk", color = Cyan, fontWeight = FontWeight.Bold)
-
-    SectionTitle("3 · En el Google TV: recibir listas y cuentas", Modifier.padding(start = 0.dp))
-    Text(
-        "Ya con CinemaPR en el TV, entra aquí mismo (Ajustes › Pasar a Google TV) desde el TV y escribe la IP y el PIN que salen en el teléfono:",
-        color = TextDim
-    )
-    NeonField(address, { address = it }, "IP del teléfono (ej. 192.168.1.23)")
-    NeonField(pin, { pin = it }, "PIN", keyboard = KeyboardType.Number)
-    NeonButton("Recibir del teléfono") {
-        val host = address.trim().removePrefix("http://").trimEnd('/')
-        if (host.isBlank() || pin.isBlank()) { UiBus.message = "Escribe la IP y el PIN"; return@NeonButton }
-        val url = "http://" + (if (host.contains(':')) host else "$host:${com.cinemapr.dannytv.core.ShareServer.PORT}") + "/config?pin=${pin.trim()}"
-        scope.launch {
-            UiBus.busy = "Recibiendo del teléfono…"
-            try {
-                val json = com.cinemapr.dannytv.core.Net.get(url)
-                val summary = com.cinemapr.dannytv.core.ConfigTransfer.import(prefs, json)
-                repo.refreshLibrary()
-                repo.reloadAsync()
-                result = "✓ Recibido: $summary"
-            } catch (e: Exception) {
-                result = "✗ No se pudo: ${e.message}. Revisa la IP, el PIN y que el envío esté activado en el teléfono."
-            } finally {
-                UiBus.busy = null
-            }
-        }
-    }
-    result?.let { Text(it, color = if (it.startsWith("✓")) Cyan else Orange) }
 }
