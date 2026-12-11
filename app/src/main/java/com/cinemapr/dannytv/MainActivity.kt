@@ -317,6 +317,9 @@ fun App() {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private val PivotSpec = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.tween(durationMillis = 180, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val target = containerSize * 0.3f
         val leading = if (size <= containerSize && containerSize - target < size) containerSize - size else target

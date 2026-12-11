@@ -11,6 +11,7 @@ class DannyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         installCrashLogger()
+        isTv = isTelevision(this)
         prefs = Prefs(this)
         repo = Repo(prefs)
         Thread { com.cinemapr.dannytv.data.DeviceCaps.detect() }.start()
@@ -32,6 +33,8 @@ class DannyApp : Application() {
     companion object {
         lateinit var prefs: Prefs
         lateinit var repo: Repo
+        /** Google TV / Android TV: sin zoom al enfocar y desplazamiento fijo. */
+        var isTv: Boolean = false
         fun crashFile(app: android.content.Context) = File(app.filesDir, "last_crash.txt")
     }
 }

@@ -63,7 +63,8 @@ import com.cinemapr.dannytv.ui.theme.TextDim
 @Composable
 fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(10.dp), scaleTo: Float = 1.05f): Modifier {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) scaleTo else 1f, label = "focus")
+    // En el TV no hay zoom: solo el borde cian. El zoom al moverse con el control hacía "temblar" la pantalla.
+    val scale by animateFloatAsState(if (focused && !com.cinemapr.dannytv.DannyApp.isTv) scaleTo else 1f, label = "focus")
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .border(3.dp, if (focused) Cyan else Color.Transparent, shape)
