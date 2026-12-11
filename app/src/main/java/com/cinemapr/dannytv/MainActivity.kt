@@ -118,6 +118,7 @@ private val tabs = listOf(
     TabDef("Mi lista", Icons.Rounded.Bookmarks)
 )
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun App() {
     val nav = remember { Nav() }
@@ -195,6 +196,9 @@ fun App() {
 
     BackHandler(enabled = nav.stack.size > 1 || nav.tab != 0) { nav.back() }
 
+    // En TV: el elemento con foco se queda en un punto fijo (30 %) y la lista se mueve suave, sin temblar
+    val bringSpec = if (isTv) PivotSpec else androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides bringSpec) {
     Box(Modifier.fillMaxSize().background(Bg)) {
         when (val r = nav.current) {
             Route.Tabs -> {
@@ -278,6 +282,7 @@ fun App() {
             ) { Text(msg, color = Color.White) }
         }
     }
+    }
 
     update?.let { rel ->
         var progress by remember { mutableStateOf<Float?>(null) }
@@ -309,6 +314,15 @@ fun App() {
     }
 }
 
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private val PivotSpec = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val target = containerSize * 0.3f
+        val leading = if (size <= containerSize && containerSize - target < size) containerSize - size else target
+        return offset - leading
+    }
+}
 
 fun isTelevision(ctx: android.content.Context): Boolean {
     val ui = ctx.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager

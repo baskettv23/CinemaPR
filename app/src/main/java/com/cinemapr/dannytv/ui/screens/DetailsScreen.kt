@@ -99,6 +99,7 @@ fun DetailsScreen(nav: Nav, start: Meta) {
     var langFilter by remember(start) { mutableStateOf<Lang?>(null) }
     var showAll by remember(start) { mutableStateOf(false) }
     var runtime by remember(start) { mutableStateOf<Int?>(null) }
+    var ratings by remember(start) { mutableStateOf<String?>(null) }
     val ranked = remember(streams) { StreamClassifier.rank(streams.orEmpty(), prefs.linkLanguage) }
 
     fun fetchStreams(s: Int?, e: Int?) {
@@ -178,6 +179,11 @@ fun DetailsScreen(nav: Nav, start: Meta) {
         }
     }
 
+    LaunchedEffect(imdb) {
+        val id = imdb
+        if (id != null && repo.omdb.enabled) ratings = runCatching { repo.omdb.ratings(id) }.getOrNull()
+    }
+
     val asItem = meta.toItem()
     val matches = remember(meta.title, repo.version) {
         if (prefs.pluginIptvMatch) repo.matches(meta.title, if (isMovie) Kind.MOVIE else Kind.SERIES) else emptyList()
@@ -212,6 +218,7 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                         if (isMovie) "Película" else "Serie"
                     ).joinToString("  ·  ")
                     Text(info, color = Cyan, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                    ratings?.let { Text(it, color = Color(0xFFFFD23F), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                     if (isMovie) {
                         val pos = repo.positionOf(asItem.key)
                         val rt = runtime

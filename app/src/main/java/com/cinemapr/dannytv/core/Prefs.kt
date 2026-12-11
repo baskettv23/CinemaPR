@@ -63,6 +63,9 @@ class Prefs(ctx: Context) {
     var tmdbKey: String
         get() = str("tmdb_key")
         set(v) = putStr("tmdb_key", v.trim())
+    var omdbKey: String
+        get() = str("omdb_key")
+        set(v) = putStr("omdb_key", v.trim())
     var language: String
         get() = str("lang", "es-ES")
         set(v) = putStr("lang", v)

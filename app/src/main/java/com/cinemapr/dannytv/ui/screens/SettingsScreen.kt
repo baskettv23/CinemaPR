@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 private val titles = mapOf(
     "" to "Ajustes",
     "sources" to "Listas IPTV",
-    "tmdb" to "TMDB",
+    "tmdb" to "TMDB y OMDb",
     "addons" to "Addons",
     "plugins" to "Plugins",
     "debrid" to "Real-Debrid y TorBox",
@@ -102,7 +102,15 @@ private fun SettingsMenu(nav: Nav) {
     val repo = DannyApp.repo
     MenuRow("Pasar a Google TV", "Instala CinemaPR en tu TV y pásale tus listas y cuentas", Cyan) { nav.go(Route.Settings("transfer")) }
     MenuRow("Listas IPTV", "M3U, Xtream Codes y portales MAC · ${p.sources.size} agregadas") { nav.go(Route.Settings("sources")) }
-    MenuRow("TMDB", if (repo.tmdb.enabled) "Conectado" else "Agrega tu clave para portadas y fichas", Cyan) { nav.go(Route.Settings("tmdb")) }
+    MenuRow(
+        "TMDB, OMDb y TVmaze",
+        listOf(
+            if (repo.tmdb.enabled) "TMDB ✓" else "TMDB sin clave",
+            if (repo.omdb.enabled) "OMDb ✓" else "OMDb sin clave",
+            "TVmaze ✓"
+        ).joinToString(" · "),
+        Cyan
+    ) { nav.go(Route.Settings("tmdb")) }
     MenuRow("Addons", "Addons estilo Stremio · ${p.addons.size} instalados") { nav.go(Route.Settings("addons")) }
     MenuRow("Plugins", "Funciones extra y paquetes de plugins", Cyan) { nav.go(Route.Settings("plugins")) }
     MenuRow(
@@ -222,6 +230,29 @@ private fun TmdbSection() {
         }
     }
     status?.let { Text(it, color = if (it.startsWith("✓")) Cyan else Orange) }
+
+    var omdbKey by remember { mutableStateOf(prefs.omdbKey) }
+    var omdbStatus by remember { mutableStateOf<String?>(null) }
+    SectionTitle("OMDb · notas de IMDb y Rotten Tomatoes", Modifier.padding(start = 0.dp))
+    Text(
+        "Pon en cada ficha ⭐ IMDb, 🍅 Rotten Tomatoes y Metacritic. Pide tu clave gratis en omdbapi.com › API Key (te llega por correo; 1,000 consultas al día).",
+        color = TextDim
+    )
+    NeonField(omdbKey, { omdbKey = it }, "Clave de OMDb", keyboard = KeyboardType.Text)
+    NeonButton("Guardar y probar OMDb") {
+        prefs.omdbKey = omdbKey
+        scope.launch {
+            omdbStatus = "Probando…"
+            omdbStatus = runCatching { repo.omdb.test() }.fold({ "✓ Funciona · Matrix: $it" }, { "✗ Error: ${it.message}" })
+        }
+    }
+    omdbStatus?.let { Text(it, color = if (it.startsWith("✓")) Cyan else Orange) }
+
+    SectionTitle("TVmaze · horarios de series", Modifier.padding(start = 0.dp))
+    Text(
+        "Ya está activo y no necesita clave. Da la hora y el canal o plataforma de cada episodio en Estrenos (📅), y la programación de la semana.",
+        color = TextDim
+    )
 }
 
 // ---------------- Addons ----------------

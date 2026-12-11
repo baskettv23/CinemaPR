@@ -10,7 +10,7 @@ import org.json.JSONObject
 /** Exporta / importa listas, addons, cuentas y ajustes entre equipos. */
 object ConfigTransfer {
     private val strings = listOf(
-        "tmdb_key", "lang", "rd_token", "rd_refresh", "rd_cid", "rd_secret", "torbox_key",
+        "tmdb_key", "omdb_key", "lang", "rd_token", "rd_refresh", "rd_cid", "rd_secret", "torbox_key",
         "debrid_pref", "buffer", "aspect", "ua", "link_lang"
     )
     private val bools = listOf("resume", "ext_player", "auto_update", "pl_match", "pl_adult", "pl_zap", "pl_catalogs", "hide_incompat", "auto_next", "auto_skip")

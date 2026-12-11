@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,12 +69,39 @@ fun ReleasesScreen(nav: Nav) {
     var movies by remember { mutableStateOf<List<ReleaseInfo>?>(null) }
     var shows by remember { mutableStateOf<List<ReleaseInfo>?>(null) }
 
+    var week by remember { mutableStateOf<List<com.cinemapr.dannytv.data.MazeEpisode>?>(null) }
+
     LaunchedEffect(repo.follows, repo.tmdb.enabled) {
-        if (!repo.tmdb.enabled) return@LaunchedEffect
         mine = null
         mine = coroutineScope {
-            repo.follows.map { f -> async { runCatching { repo.tmdb.release(f.toMeta()) }.getOrNull() } }.awaitAll()
+            repo.follows.map { f ->
+                async {
+                    runCatching {
+                        val base = f.toMeta()
+                        var info = if (repo.tmdb.enabled) repo.tmdb.release(base) else ReleaseInfo(base, null, "Sin fecha anunciada")
+                        if (info.meta.type == "tv") {
+                            val imdb = info.meta.imdbId ?: base.imdbId
+                                ?: if (repo.tmdb.enabled) runCatching { repo.tmdb.imdbId(info.meta) }.getOrNull() else null
+                            val maze = imdb?.let { runCatching { com.cinemapr.dannytv.data.TvMaze.next(it) }.getOrNull() }
+                            if (maze != null && (info.date == null || info.date == maze.airdate)) {
+                                info = ReleaseInfo(
+                                    info.meta.copy(poster = info.meta.poster ?: maze.image, imdbId = imdb),
+                                    maze.airdate, "Próximo: " + maze.detail
+                                )
+                            }
+                        }
+                        info
+                    }.getOrNull()
+                }
+            }.awaitAll()
         }.filterNotNull().sortedWith(compareBy({ it.date == null }, { Dates.daysUntil(it.date ?: "")?.let { d -> if (d < 0) 100_000 - d else d } ?: 0 }))
+    }
+    LaunchedEffect(tab) {
+        if (tab == 3 && week == null) {
+            val all = ArrayList<com.cinemapr.dannytv.data.MazeEpisode>()
+            for (d in 0..6) all += runCatching { com.cinemapr.dannytv.data.TvMaze.schedule(Dates.plusDays(d)) }.getOrElse { emptyList() }
+            week = all
+        }
     }
     LaunchedEffect(tab, repo.tmdb.enabled) {
         if (!repo.tmdb.enabled) return@LaunchedEffect
@@ -99,15 +128,19 @@ fun ReleasesScreen(nav: Nav) {
     LazyColumn(Modifier.fillMaxSize()) {
         item { BackHeader(nav, "Estrenos y fechas") }
         item {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Chip("🔔 Lo que sigo (${repo.follows.size})", tab == 0) { tab = 0 }
                 Chip("🎬 Películas", tab == 1) { tab = 1 }
                 Chip("📺 Series nuevas", tab == 2) { tab = 2 }
+                Chip("🗓 Esta semana", tab == 3) { tab = 3 }
             }
         }
-        if (!repo.tmdb.enabled) {
+        if (!repo.tmdb.enabled && (tab == 1 || tab == 2)) {
             item {
-                EmptyState("Para ver las fechas necesitas tu clave de TMDB.", "Configurar TMDB") { nav.go(Route.Settings("tmdb")) }
+                EmptyState("Para ver estrenos de cine y series nuevas necesitas tu clave de TMDB.", "Configurar TMDB") { nav.go(Route.Settings("tmdb")) }
             }
             return@LazyColumn
         }
@@ -135,10 +168,26 @@ fun ReleasesScreen(nav: Nav) {
                 if (list == null) item { Loading("Buscando estrenos de cine…") }
                 else items(list) { r -> ReleaseCard(nav, r) }
             }
-            else -> {
+            2 -> {
                 val list = shows
                 if (list == null) item { Loading("Buscando series nuevas…") }
                 else items(list) { r -> ReleaseCard(nav, r) }
+            }
+            else -> {
+                val list = week
+                if (list == null) item { Loading("Buscando la programación en TVmaze…") }
+                else {
+                    list.groupBy { it.airdate }.toSortedMap().forEach { (day, eps) ->
+                        item { SectionTitle(Dates.pretty(day).substringBefore(" · ").let { if (it == "¡Hoy!" || it == "Mañana") Dates.pretty(day) else it }) }
+                        items(eps) { e ->
+                            val meta = Meta(
+                                type = "tv", tmdbId = null, imdbId = e.imdb, title = e.show, overview = e.summary,
+                                poster = e.image, backdrop = null, year = "", rating = 0.0, date = e.airdate
+                            )
+                            ReleaseCard(nav, ReleaseInfo(meta, e.airdate, e.detail))
+                        }
+                    }
+                }
             }
         }
         item { Spacer(Modifier.height(40.dp)) }

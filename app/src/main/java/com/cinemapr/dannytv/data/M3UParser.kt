@@ -46,14 +46,15 @@ object M3UParser {
     }
 
     fun detectKind(url: String, group: String): Kind {
-        val u = url.lowercase()
+        val u = url.lowercase().substringBefore('?')
         val g = group.lowercase()
+        val isFile = movieExt.any { u.endsWith(it) }
         return when {
             "/series/" in u -> Kind.SERIES
-            "/movie/" in u -> Kind.MOVIE
-            "serie" in g -> Kind.SERIES
-            listOf("pelicul", "película", "movie", "vod", "film", "cine").any { it in g } -> Kind.MOVIE
-            movieExt.any { u.substringBefore('?').endsWith(it) } -> Kind.MOVIE
+            "/movie/" in u || "/movies/" in u -> Kind.MOVIE
+            // Solo con un archivo de video (.mp4, .mkv…): los canales en vivo con grupo "Cine" siguen en En vivo
+            isFile && ("serie" in g || Regex("""s\d{1,2}\s?e\d{1,3}""").containsMatchIn(u)) -> Kind.SERIES
+            isFile -> Kind.MOVIE
             else -> Kind.LIVE
         }
     }

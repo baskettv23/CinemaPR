@@ -177,6 +177,7 @@ object ShareServer {
         }
         p.sources = sources
         if (v("tmdb").isNotBlank()) { p.tmdbKey = v("tmdb"); done += "TMDB" }
+        if (v("omdb").isNotBlank()) { p.omdbKey = v("omdb"); done += "OMDb" }
         if (v("rd").isNotBlank()) {
             p.rdRefresh = ""; p.rdClientId = ""; p.rdClientSecret = ""; p.rdToken = v("rd"); done += "Real-Debrid"
         }
@@ -239,7 +240,7 @@ document.getElementById('app').href='intent://send?host='+h+'&pin=$pin#Intent;sc
 <div class="card"><b>Portal MAC</b>
 <input name="mac_url" placeholder="http://host:puerto/c/" inputmode="url"><input name="mac" placeholder="00:1A:79:…"></div>
 <div class="card"><b>Cuentas</b>
-<input name="tmdb" placeholder="Clave de TMDB"><input name="rd" placeholder="Token de Real-Debrid" type="password">
+<input name="tmdb" placeholder="Clave de TMDB"><input name="omdb" placeholder="Clave de OMDb (notas IMDb y 🍅)"><input name="rd" placeholder="Token de Real-Debrid" type="password">
 <input name="torbox" placeholder="API key de TorBox" type="password"></div>
 <div class="card"><b>Addon</b><input name="addon" placeholder="https://…/manifest.json" inputmode="url"></div>
 <button type="submit">Enviar al TV</button></form>"""

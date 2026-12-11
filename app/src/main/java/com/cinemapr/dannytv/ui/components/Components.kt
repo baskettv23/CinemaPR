@@ -60,12 +60,12 @@ import com.cinemapr.dannytv.ui.theme.TextDim
 
 /** Resalta el elemento con foco (control remoto de Android TV). */
 @Composable
-fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(10.dp), scaleTo: Float = 1.07f): Modifier {
+fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(10.dp), scaleTo: Float = 1.05f): Modifier {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) scaleTo else 1f, label = "focus")
     return this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .border(if (focused) 2.5.dp else 0.dp, if (focused) Cyan else Color.Transparent, shape)
+        .border(3.dp, if (focused) Cyan else Color.Transparent, shape)
         .onFocusChanged { focused = it.isFocused || it.hasFocus }
 }
 
@@ -78,9 +78,36 @@ data class Tile(
     val onClick: () -> Unit
 )
 
+private val tagRegex = Regex("""^\s*\[?([A-Za-z]{2,4})\]?\s*[|:]\s*(.+)$""")
+
+/** "MX | HBO 2" → ("MX", "HBO 2"): el país va en una etiqueta y el nombre se lee completo. */
+fun splitTitle(title: String): Pair<String?, String> {
+    val m = tagRegex.find(title) ?: return null to title
+    return m.groupValues[1].uppercase() to m.groupValues[2].trim()
+}
+
+@Composable
+private fun TagBadge(tag: String, modifier: Modifier) {
+    Text(
+        tag, color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Black,
+        modifier = modifier.padding(5.dp).background(Orange, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 1.dp)
+    )
+}
+
+@Composable
+private fun CardTitle(name: String, subtitle: String?) {
+    Text(
+        name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp,
+        maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 6.dp)
+    )
+    subtitle?.let { Text(it, color = TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+}
+
 @Composable
 fun PosterCard(t: Tile, width: Int = 120) {
     val shape = RoundedCornerShape(10.dp)
+    val (tag, name) = remember(t.title) { splitTitle(t.title) }
     Column(Modifier.width(width.dp)) {
         Box(
             Modifier
@@ -91,22 +118,21 @@ fun PosterCard(t: Tile, width: Int = 120) {
                 .background(Surface2)
                 .clickable(onClick = t.onClick)
         ) {
-            Placeholder(t.title)
+            Placeholder(name)
             if (t.image != null) {
-                AsyncImage(t.image, t.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(t.image, name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
+            tag?.let { TagBadge(it, Modifier.align(Alignment.TopStart)) }
             t.progress?.let { ProgressStrip(it, Modifier.align(Alignment.BottomCenter)) }
         }
-        Text(
-            t.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp)
-        )
+        CardTitle(name, t.subtitle)
     }
 }
 
 @Composable
 fun WideCard(t: Tile, width: Int = 180) {
     val shape = RoundedCornerShape(10.dp)
+    val (tag, name) = remember(t.title) { splitTitle(t.title) }
     Column(Modifier.width(width.dp)) {
         Box(
             Modifier
@@ -118,20 +144,18 @@ fun WideCard(t: Tile, width: Int = 180) {
                 .clickable(onClick = t.onClick),
             contentAlignment = Alignment.Center
         ) {
-            Placeholder(t.title)
+            Placeholder(name)
             if (t.image != null) {
+                // Logos de canales: completos, sin recortar
                 AsyncImage(
-                    t.image, t.title, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(14.dp)
+                    t.image, name, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
+            tag?.let { TagBadge(it, Modifier.align(Alignment.TopStart)) }
             t.progress?.let { ProgressStrip(it, Modifier.align(Alignment.BottomCenter)) }
         }
-        Text(
-            t.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp)
-        )
-        t.subtitle?.let { Text(it, color = TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        CardTitle(name, t.subtitle)
     }
 }
 

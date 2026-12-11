@@ -18,6 +18,7 @@ import java.io.IOException
 
 class Repo(val prefs: Prefs) {
     val tmdb = Tmdb(prefs)
+    val omdb = Omdb(prefs)
     val rd = RealDebrid(prefs)
     val torbox = TorBox(prefs)
 
