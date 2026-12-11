@@ -43,8 +43,8 @@ fun MainHeader(nav: Nav, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 6.dp, top = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Logo()
-        Spacer(Modifier.weight(1f))
+        val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Logo(fontSize = if (narrow) 22 else 24, stacked = narrow) }
         IconButton(onClick = { nav.go(Route.Search) }, modifier = Modifier.tvFocus(CircleShape)) {
             Icon(Icons.Rounded.Search, "Buscar", tint = Color.White)
         }

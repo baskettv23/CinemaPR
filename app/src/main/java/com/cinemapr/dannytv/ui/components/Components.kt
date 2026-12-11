@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -412,20 +413,33 @@ fun Loading(text: String = "Cargando…", progress: Float? = null) {
 }
 
 @Composable
-fun Logo(fontSize: Int = 24, byLine: Boolean = true) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text("CINEMA", color = Orange, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
-        Text("PR", color = Cyan, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
-        if (byLine) {
-            Text(
-                "by DannyMamba",
-                color = Color.White.copy(alpha = 0.85f),
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
-                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                fontWeight = FontWeight.Bold,
-                fontSize = (fontSize * 0.6f).sp,
-                modifier = Modifier.padding(start = 8.dp, bottom = (fontSize * 0.08f).dp)
-            )
+fun Logo(fontSize: Int = 24, byLine: Boolean = true, stacked: Boolean = false) {
+    val by: @Composable (Modifier) -> Unit = { m ->
+        Text(
+            "by DannyMamba",
+            color = Color.White.copy(alpha = 0.85f),
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
+            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            fontWeight = FontWeight.Bold,
+            fontSize = (fontSize * if (stacked) 0.5f else 0.6f).sp,
+            maxLines = 1,
+            modifier = m
+        )
+    }
+    if (stacked) {
+        // Teléfono: "by DannyMamba" debajo, para que quepan los botones de arriba
+        Column {
+            Row {
+                Text("CINEMA", color = Orange, fontWeight = FontWeight.Black, fontSize = fontSize.sp, maxLines = 1)
+                Text("PR", color = Cyan, fontWeight = FontWeight.Black, fontSize = fontSize.sp, maxLines = 1)
+            }
+            if (byLine) by(Modifier.padding(start = 2.dp).offset(y = (-4).dp))
+        }
+    } else {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("CINEMA", color = Orange, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
+            Text("PR", color = Cyan, fontWeight = FontWeight.Black, fontSize = fontSize.sp)
+            if (byLine) by(Modifier.padding(start = 8.dp, bottom = (fontSize * 0.08f).dp))
         }
     }
 }

@@ -263,7 +263,7 @@ fun App() {
                                 selected = nav.tab == i,
                                 onClick = { nav.tab = i },
                                 icon = { Icon(t.icon, t.label) },
-                                label = { Text(t.label) },
+                                label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Orange,
                                     selectedTextColor = Orange,
