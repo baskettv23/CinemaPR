@@ -138,7 +138,11 @@ object ShareServer {
                     if (summary.isNotBlank()) onReceived?.invoke(summary)
                     html(out, Page.done(summary.ifBlank { "No escribiste nada." }))
                 }
-                else -> html(out, Page.form(pin))
+                else -> html(
+                    out,
+                    (if (req.query["noapp"] == "1") "<div class=\"card\" style=\"border:1px solid #FF6A00\"><b>No se pudo abrir CinemaPR en este teléfono.</b><p>Instálala o actualízala, o escribe tus datos abajo.</p></div>" else "") +
+                        Page.form(pin)
+                )
             }
         }
     }
@@ -218,9 +222,13 @@ button{width:100%;background:#00F0FF;color:#000;border:0;border-radius:30px;padd
 
     fun form(pin: String) = """
 <p>Estás conectado a CinemaPR en tu TV.</p>
-<a class="big" href="intent://send?host=HOST&pin=$pin#Intent;scheme=cinemapr;package=com.cinemapr.dannytv;end"
- onclick="this.href=this.href.replace('HOST',location.host)">📲 Enviar todo desde mi app CinemaPR</a>
-<p>Pasa tus listas, addons, favoritos, TMDB, Real-Debrid y TorBox de una vez. Necesita CinemaPR en este teléfono.</p>
+<a class="big" id="app" href="#">📲 Enviar todo desde mi app CinemaPR</a>
+<script>
+var h=location.host, fb=encodeURIComponent('http://'+h+'/?pin=$pin&noapp=1');
+document.getElementById('app').href='intent://send?host='+h+'&pin=$pin#Intent;scheme=cinemapr;package=com.cinemapr.dannytv;S.browser_fallback_url='+fb+';end';
+</script>
+<p>Pasa tus listas, addons, favoritos, TMDB, Real-Debrid y TorBox de una vez. Necesita CinemaPR <b>1.0.10 o más nueva</b> en este teléfono.</p>
+<p>Más fácil: en el teléfono abre CinemaPR › Ajustes › Pasar a Google TV › <b>📷 Escanear el QR del TV</b>.</p>
 <h2>…o escríbelo aquí y se pasa al TV</h2>
 <form method="post" action="/form?pin=$pin">
 <div class="card"><b>Lista M3U</b>

@@ -68,5 +68,6 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.okhttp)
     implementation(libs.zxing)
+    implementation(libs.zxing.embedded)
     implementation(libs.coroutines)
 }

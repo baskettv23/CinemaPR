@@ -702,7 +702,28 @@ private fun SendFromPhone() {
 
     SectionTitle("2 · Pasar tus listas y cuentas", Modifier.padding(start = 0.dp))
     Text(
-        "En el TV abre CinemaPR › Ajustes › Pasar a Google TV. Sale un código QR: escanéalo con la cámara de este teléfono y toca «Enviar todo». ¡Eso es todo!",
+        "En el TV abre CinemaPR › Ajustes › Pasar a Google TV. Sale un código QR. Toca el botón y apunta la cámara al TV:",
         color = Color.White
     )
+    val scanner = androidx.activity.compose.rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r ->
+        val text = r.contents ?: return@rememberLauncherForActivityResult
+        val uri = android.net.Uri.parse(text)
+        val pin = uri.getQueryParameter("pin")
+        val host = uri.host
+        if (host.isNullOrBlank() || pin.isNullOrBlank()) {
+            UiBus.message = "Ese QR no es el de CinemaPR en el TV"
+        } else {
+            val port = if (uri.port > 0) uri.port else com.cinemapr.dannytv.core.ShareServer.PORT
+            com.cinemapr.dannytv.MainActivity.pendingSend = "$host:$port" to pin
+        }
+    }
+    NeonButton("📷 Escanear el QR del TV") {
+        scanner.launch(
+            com.journeyapps.barcodescanner.ScanOptions()
+                .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+                .setPrompt("Apunta al código QR que sale en el TV")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false)
+        )
+    }
 }
