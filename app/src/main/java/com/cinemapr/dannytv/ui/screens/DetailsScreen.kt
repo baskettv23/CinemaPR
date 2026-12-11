@@ -190,8 +190,14 @@ fun DetailsScreen(nav: Nav, start: Meta) {
                         if (isMovie) "Película" else "Serie"
                     ).joinToString("  ·  ")
                     Text(info, color = Cyan, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 6.dp))
-                    NeonButton(if (repo.isFavorite(asItem)) "✓ En mi lista" else "+ Mi lista", secondary = true) {
-                        repo.toggleFavorite(asItem)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NeonButton(if (repo.isFavorite(asItem)) "✓ En mi lista" else "+ Mi lista", secondary = true) {
+                            repo.toggleFavorite(asItem)
+                        }
+                        NeonButton(if (repo.isFollowing(asItem)) "✓ Siguiendo" else "🔔 Seguir", secondary = repo.isFollowing(asItem)) {
+                            repo.toggleFollow(asItem)
+                            if (repo.isFollowing(asItem)) UiBus.message = "Verás sus fechas en Estrenos (icono 📅 arriba)"
+                        }
                     }
                 }
             }

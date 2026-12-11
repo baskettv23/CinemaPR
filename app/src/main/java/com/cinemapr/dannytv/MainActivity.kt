@@ -67,6 +67,7 @@ import com.cinemapr.dannytv.ui.screens.IptvSeriesScreen
 import com.cinemapr.dannytv.ui.screens.LiveScreen
 import com.cinemapr.dannytv.ui.screens.MetaGridScreen
 import com.cinemapr.dannytv.ui.screens.MyListScreen
+import com.cinemapr.dannytv.ui.screens.ReleasesScreen
 import com.cinemapr.dannytv.ui.screens.SearchScreen
 import com.cinemapr.dannytv.ui.screens.SettingsScreen
 import com.cinemapr.dannytv.ui.theme.Bg
@@ -199,6 +200,7 @@ fun App() {
                 }
             }
             Route.Search -> SearchScreen(nav)
+            Route.Releases -> ReleasesScreen(nav)
             is Route.Details -> DetailsScreen(nav, r.meta)
             is Route.IptvSeries -> IptvSeriesScreen(nav, r.item)
             is Route.Group -> GroupScreen(nav, r.title, r.items)

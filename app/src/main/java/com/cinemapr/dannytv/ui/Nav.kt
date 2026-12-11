@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 sealed interface Route {
     data object Tabs : Route
     data object Search : Route
+    data object Releases : Route
     data class Details(val meta: Meta) : Route
     data class IptvSeries(val item: Item) : Route
     data class Group(val title: String, val items: List<Item>) : Route

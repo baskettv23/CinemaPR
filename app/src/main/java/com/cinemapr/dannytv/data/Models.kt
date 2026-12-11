@@ -160,7 +160,8 @@ data class Meta(
     val poster: String?,
     val backdrop: String?,
     val year: String,
-    val rating: Double
+    val rating: Double,
+    val date: String = "" // fecha de estreno (yyyy-MM-dd)
 )
 
 data class StreamOption(

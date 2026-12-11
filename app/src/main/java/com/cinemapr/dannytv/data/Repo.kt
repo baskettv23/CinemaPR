@@ -30,6 +30,8 @@ class Repo(val prefs: Prefs) {
         private set
     var history by mutableStateOf(prefs.history)
         private set
+    var follows by mutableStateOf(prefs.follows)
+        private set
     var version by mutableStateOf(0)
         private set
 
@@ -186,8 +188,28 @@ class Repo(val prefs: Prefs) {
 
     fun positionOf(key: String): Long = history.firstOrNull { it.item.key == key }?.position ?: 0L
 
+    /** Misma película/serie aunque una tenga solo el ID de TMDB y la otra solo el de IMDb. */
+    private fun sameTitle(a: Item, b: Item): Boolean {
+        if (a.key == b.key) return true
+        val pa = a.url.removePrefix("tmdb:").split(":")
+        val pb = b.url.removePrefix("tmdb:").split(":")
+        if (pa.getOrNull(0) != pb.getOrNull(0)) return false
+        val tmdb = pa.getOrNull(1).orEmpty()
+        val imdb = pa.getOrNull(2).orEmpty()
+        return (tmdb.isNotBlank() && tmdb == pb.getOrNull(1)) || (imdb.isNotBlank() && imdb == pb.getOrNull(2))
+    }
+
+    fun isFollowing(item: Item) = follows.any { sameTitle(it, item) }
+
+    fun toggleFollow(item: Item) {
+        val list = if (isFollowing(item)) follows.filterNot { sameTitle(it, item) } else listOf(item) + follows
+        prefs.follows = list
+        follows = list
+    }
+
     /** Relee favoritos e historial (después de importar ajustes). */
     fun refreshLibrary() {
+        follows = prefs.follows
         favorites = prefs.favorites
         history = prefs.history
     }

@@ -51,6 +51,10 @@ class Prefs(ctx: Context) {
         get() = list("favorites") { Item.fromJson(it) }
         set(v) = saveList("favorites", v) { it.toJson() }
 
+    var follows: List<Item>
+        get() = list("follows") { Item.fromJson(it) }
+        set(v) = saveList("follows", v) { it.toJson() }
+
     var history: List<HistoryEntry>
         get() = list("history") { HistoryEntry.fromJson(it) }
         set(v) = saveList("history", v.take(60)) { it.toJson() }

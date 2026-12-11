@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -45,6 +46,9 @@ fun MainHeader(nav: Nav, modifier: Modifier = Modifier) {
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { nav.go(Route.Search) }, modifier = Modifier.tvFocus(CircleShape)) {
             Icon(Icons.Rounded.Search, "Buscar", tint = Color.White)
+        }
+        IconButton(onClick = { nav.go(Route.Releases) }, modifier = Modifier.tvFocus(CircleShape)) {
+            Icon(Icons.Rounded.Event, "Estrenos y fechas", tint = Orange)
         }
         IconButton(
             onClick = { DannyApp.repo.reloadAsync() },

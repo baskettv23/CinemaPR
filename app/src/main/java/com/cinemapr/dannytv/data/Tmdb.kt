@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 
 data class TmdbSeason(val number: Int, val name: String, val episodes: Int)
+data class ReleaseInfo(val meta: Meta, val date: String?, val detail: String)
 data class TmdbEpisode(val season: Int, val number: Int, val name: String, val overview: String, val still: String?)
 
 class Tmdb(private val prefs: Prefs) {
@@ -32,8 +33,41 @@ class Tmdb(private val prefs: Prefs) {
             overview = o.optString("overview"),
             poster = img(o.optString("poster_path"), "w342"),
             backdrop = img(o.optString("backdrop_path"), "w1280"),
-            year = date.take(4), rating = o.optDouble("vote_average", 0.0)
+            year = date.take(4), rating = o.optDouble("vote_average", 0.0), date = date
         )
+    }
+
+    /** Próximo episodio de una serie, o la fecha de estreno de una película. */
+    suspend fun release(meta: Meta): ReleaseInfo {
+        var m = meta
+        if (m.tmdbId == null && m.imdbId != null) findByImdb(m.imdbId!!, m.type)?.let { m = it }
+        val id = m.tmdbId ?: return ReleaseInfo(m, null, "Sin datos en TMDB")
+        return if (m.type == "tv") {
+            val o = call("tv/$id")
+            val full = parse(o, "tv")?.copy(imdbId = m.imdbId) ?: m
+            val next = o.optJSONObject("next_episode_to_air")
+            if (next != null) {
+                val name = next.optString("name")
+                ReleaseInfo(
+                    full, next.optString("air_date").ifBlank { null },
+                    "Próximo: T${next.optInt("season_number")} E${next.optInt("episode_number")}" +
+                        if (name.isNotBlank() && !name.startsWith("Episod")) " · $name" else ""
+                )
+            } else {
+                val last = o.optJSONObject("last_episode_to_air")
+                val st = when (o.optString("status")) {
+                    "Ended" -> "Serie terminada"
+                    "Canceled" -> "Serie cancelada"
+                    else -> "Nueva temporada sin fecha anunciada"
+                }
+                ReleaseInfo(full, null, st + (last?.let { " · último: T${it.optInt("season_number")} E${it.optInt("episode_number")} (${it.optString("air_date")})" } ?: ""))
+            }
+        } else {
+            val o = call("movie/$id")
+            val full = parse(o, "movie")?.copy(imdbId = m.imdbId) ?: m
+            val d = o.optString("release_date").ifBlank { null }
+            ReleaseInfo(full, d, if (d == null) "Sin fecha anunciada" else "Estreno de la película")
+        }
     }
 
     /** Una página de resultados. path puede llevar filtros: "discover/movie?with_genres=28". */

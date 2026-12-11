@@ -21,6 +21,7 @@ object ConfigTransfer {
         o.put("addons", JSONArray().also { a -> p.addons.forEach { a.put(it.toJson()) } })
         o.put("plugins", JSONArray().also { a -> p.plugins.forEach { a.put(it.toJson()) } })
         o.put("favorites", JSONArray().also { a -> p.favorites.forEach { a.put(it.toJson()) } })
+        o.put("follows", JSONArray().also { a -> p.follows.forEach { a.put(it.toJson()) } })
         val s = JSONObject()
         strings.forEach { k -> s.put(k, p.str(k)) }
         val b = JSONObject()
@@ -43,6 +44,8 @@ object ConfigTransfer {
         val addons = arr("addons") { Addon.fromJson(it) }
         val plugins = arr("plugins") { PluginPack.fromJson(it) }
         val favs = arr("favorites") { Item.fromJson(it) }
+        val follows = arr("follows") { Item.fromJson(it) }
+        p.follows = (follows + p.follows).distinctBy { it.key }
 
         p.sources = (p.sources + sources).distinctBy { listOf(it.type, it.url.trim(), it.user, it.mac) }
         p.addons = (p.addons + addons).distinctBy { it.manifestUrl }
