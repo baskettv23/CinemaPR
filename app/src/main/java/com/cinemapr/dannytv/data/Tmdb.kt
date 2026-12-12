@@ -124,6 +124,36 @@ class Tmdb(private val prefs: Prefs) {
     /** Duración de la película en minutos. */
     suspend fun movieRuntime(id: Int): Int? = call("movie/$id").optInt("runtime").takeIf { it > 0 }
 
+    /** Duración y la saga a la que pertenece la película (si tiene). */
+    suspend fun movieExtras(id: Int): Pair<Int?, CollectionCard?> {
+        val o = call("movie/$id")
+        val c = o.optJSONObject("belongs_to_collection")
+        val card = c?.let {
+            CollectionCard(it.optInt("id"), it.optString("name"), img(it.optString("poster_path"), "w342"), img(it.optString("backdrop_path"), "w1280"))
+        }?.takeIf { it.id > 0 }
+        return o.optInt("runtime").takeIf { it > 0 } to card
+    }
+
+    suspend fun searchCollections(q: String): List<CollectionCard> {
+        val arr = call("search/collection", "&query=" + URLEncoder.encode(q, "UTF-8")).optJSONArray("results") ?: return emptyList()
+        val out = ArrayList<CollectionCard>()
+        arr.forEachObj { o ->
+            out += CollectionCard(o.optInt("id"), o.optString("name"), img(o.optString("poster_path"), "w342"), img(o.optString("backdrop_path"), "w1280"))
+        }
+        return out.filter { it.id > 0 }
+    }
+
+    suspend fun collection(id: Int): CollectionInfo {
+        val o = call("collection/$id")
+        val parts = ArrayList<Meta>()
+        o.optJSONArray("parts")?.forEachObj { p -> parse(p, "movie")?.let { parts += it } }
+        return CollectionInfo(
+            id, o.optString("name"), o.optString("overview"),
+            img(o.optString("poster_path"), "w342"), img(o.optString("backdrop_path"), "w1280"),
+            parts.sortedBy { it.date.ifBlank { "9999" } }
+        )
+    }
+
     suspend fun imdbId(meta: Meta): String? {
         val id = meta.tmdbId ?: return meta.imdbId
         return call("${meta.type}/$id/external_ids").optString("imdb_id").ifBlank { null }

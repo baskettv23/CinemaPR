@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
@@ -115,6 +116,7 @@ private val tabs = listOf(
     TabDef("En vivo", Icons.Rounded.LiveTv),
     TabDef("Películas", Icons.Rounded.Movie),
     TabDef("Series", Icons.Rounded.Tv),
+    TabDef("Colecciones", Icons.Rounded.CollectionsBookmark),
     TabDef("Mi lista", Icons.Rounded.Bookmarks)
 )
 
@@ -229,6 +231,7 @@ fun App() {
                         1 -> LiveScreen(nav)
                         2 -> CatalogScreen(nav, Kind.MOVIE)
                         3 -> CatalogScreen(nav, Kind.SERIES)
+                        4 -> com.cinemapr.dannytv.ui.screens.CollectionsScreen(nav)
                         else -> MyListScreen(nav)
                     }
                 }
@@ -263,7 +266,7 @@ fun App() {
                                 selected = nav.tab == i,
                                 onClick = { nav.tab = i },
                                 icon = { Icon(t.icon, t.label) },
-                                label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = 11.sp) },
+                                label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = 10.sp) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Orange,
                                     selectedTextColor = Orange,
@@ -278,6 +281,7 @@ fun App() {
             }
             Route.Search -> SearchScreen(nav)
             Route.Releases -> ReleasesScreen(nav)
+            is Route.Collection -> com.cinemapr.dannytv.ui.screens.CollectionScreen(nav, r.id, r.title)
             Route.Profiles -> com.cinemapr.dannytv.ui.screens.ProfilesScreen(onDone = { nav.back() })
             is Route.Guide -> com.cinemapr.dannytv.ui.screens.GuideScreen(nav, r.title, r.items)
             is Route.Details -> DetailsScreen(nav, r.meta)

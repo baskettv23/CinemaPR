@@ -101,6 +101,7 @@ fun DetailsScreen(nav: Nav, start: Meta) {
     var showAll by remember(start) { mutableStateOf(false) }
     var runtime by remember(start) { mutableStateOf<Int?>(null) }
     var ratings by remember(start) { mutableStateOf<String?>(null) }
+    var saga by remember(start) { mutableStateOf<com.cinemapr.dannytv.data.CollectionCard?>(null) }
     var nextInfo by remember(start) { mutableStateOf<com.cinemapr.dannytv.data.ReleaseInfo?>(null) }
     val ranked = remember(streams) { StreamClassifier.rank(streams.orEmpty(), prefs.linkLanguage) }
 
@@ -183,7 +184,9 @@ fun DetailsScreen(nav: Nav, start: Meta) {
         }
         if (isMovie) {
             if (streams == null && !loadingStreams) fetchStreams(null, null)
-            meta.tmdbId?.let { id -> runtime = runCatching { repo.tmdb.movieRuntime(id) }.getOrNull() }
+            meta.tmdbId?.let { id ->
+                runCatching { repo.tmdb.movieExtras(id) }.getOrNull()?.let { (rt, col) -> runtime = rt; saga = col }
+            }
         }
     }
 
@@ -262,6 +265,15 @@ fun DetailsScreen(nav: Nav, start: Meta) {
         }
         if (!isMovie) nextInfo?.let { n ->
             item { NextEpisodeCard(n, asItem) { s -> if (seasons.any { it.number == s }) { season = s; selectedEp = null; streams = null } } }
+        }
+        saga?.let { sg ->
+            item {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    MenuRow("🎞 Parte de: ${sg.name}", "Ver todas las películas de la saga en orden", Cyan) {
+                        nav.go(Route.Collection(sg.id, sg.name))
+                    }
+                }
+            }
         }
         if (meta.overview.isNotBlank()) item {
             Text(meta.overview, color = TextDim, modifier = Modifier.padding(16.dp))
